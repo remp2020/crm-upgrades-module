@@ -54,7 +54,7 @@ class AvailableUpgraders
     /**
      * all() returns list of available upgraders for given user and contentAccess you're trying to upgrade user to.
      *
-     * By default the method checks upgrade availability against active user's subscriptions with payment. You can
+     * By default, the method checks upgrade availability against active user's subscriptions with payment. You can
      * change the "active subscription" filter by calling setUpgradeableSubscriptions() prior to this call and passing
      * other implementation of ActualUserSubscriptions interface.
      *
