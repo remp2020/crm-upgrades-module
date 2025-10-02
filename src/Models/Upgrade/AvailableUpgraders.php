@@ -136,7 +136,6 @@ class AvailableUpgraders
                 foreach ($schemas as $schema) {
                     $availableOptions += $schema
                         ->related('upgrade_options')
-                        ->where('subscription_type_id IS NULL OR subscription_type.length = ?', $baseSubscriptionType->length)
                         ->fetchAll();
                 }
                 if (count($availableOptions)) {
