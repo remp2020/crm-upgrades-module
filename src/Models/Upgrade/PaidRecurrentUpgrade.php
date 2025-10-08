@@ -83,9 +83,6 @@ class PaidRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterf
         if ($recurrent->subscription_type_id != $this->baseSubscription->subscription_type_id) {
             return false;
         }
-        if ($recurrent->expires_at !== null && $recurrent->expires_at < $this->now()->modify('+31 days')) {
-            return false;
-        }
         if ($this->recurrentPaymentsRepository->isStopped($recurrent)) {
             return false;
         }
