@@ -11,6 +11,7 @@ use Crm\PaymentsModule\Repositories\RecurrentPaymentsRepository;
 use Crm\SubscriptionsModule\Repositories\SubscriptionsRepository;
 use Crm\UpgradesModule\Repositories\SubscriptionUpgradesRepository;
 use League\Event\Emitter;
+use Nette\Database\Table\ActiveRow;
 use Nette\Utils\DateTime;
 
 class FreeRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
@@ -152,7 +153,13 @@ class FreeRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterf
         }
 
         $recurrentPayment = $this->recurrentPaymentsRepository->recurrent($this->basePayment);
+        $nextSubscriptionType = $this->getFutureFollowingSubscriptionType($recurrentPayment);
 
+        return $nextSubscriptionType->price;
+    }
+
+    public function getFutureFollowingSubscriptionType(ActiveRow $recurrentPayment): ActiveRow
+    {
         // Fake recurrent payment update so we can determine how future recurrent payment would resolve
         // next subscription type to charge. This is too specific to touch RecurrentPaymentsResolve, hence this hack.
         $tx = $this->recurrentPaymentsRepository->getTransaction();
@@ -163,6 +170,6 @@ class FreeRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterf
         $nextSubscriptionType = $this->recurrentPaymentsResolver->resolveSubscriptionType($recurrentPayment);
         $tx->rollback();
 
-        return $nextSubscriptionType->price;
+        return $nextSubscriptionType;
     }
 }

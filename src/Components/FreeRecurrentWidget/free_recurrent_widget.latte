@@ -7,17 +7,16 @@
 {var $upgradeSubscriptionType = $upgrader->getTargetSubscriptionType()}
 
 {capture $infotext}
-    {var $subscriptionType = $upgrader->getNextSubscriptionType()}
-    {var $extendingLength = !empty($subscriptionType->extending_length) ? $subscriptionType->extending_length : $subscriptionType->length}
+    {var $extendingLength = !empty($currentlyFollowingSubscriptionType->extending_length) ? $currentlyFollowingSubscriptionType->extending_length : $currentlyFollowingSubscriptionType->length}
 
     <div class="modal-text text-muted">{_upgrades.frontend.upgrade.subscription_info.actual_price}
-        <strong>{$subscriptionType->price|price}</strong>
+        <strong>{$currentlyFollowingSubscriptionType->price|price}</strong>
         {_upgrades.frontend.upgrade.subscription_info.payment_period, ['count' => intval($extendingLength)]|noescape}.
         <br>
         {_upgrades.frontend.upgrade.subscription_info.new_price, [
-            'subscription_type' => escapehtml($upgrader->getTargetSubscriptionType()->user_label),
+            'subscription_type' => escapehtml($futureFollowingSubscriptionType->user_label),
         ]|noescape}
-        <strong>{$upgrader->getFutureChargePrice()|price}</strong>.
+        <strong>{$futureFollowingSubscriptionType->price|price}</strong>.
     </div>
 
     <div class="modal-text text-muted">

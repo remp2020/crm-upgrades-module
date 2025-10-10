@@ -26,8 +26,6 @@ trait UpgraderTrait
 
     private $basePayment;
 
-    private $nextSubscriptionType;
-
     private $targetSubscriptionType;
 
     private $now;
@@ -35,13 +33,6 @@ trait UpgraderTrait
     public function setBaseSubscription(ActiveRow $baseSubscription): UpgraderInterface
     {
         $this->baseSubscription = $baseSubscription;
-
-        // TODO [crm#2938]: no need to check trials when upgrading
-        if ($baseSubscription->subscription_type->next_subscription_type_id) {
-            $this->nextSubscriptionType = $baseSubscription->subscription_type->next_subscription_type;
-        } else {
-            $this->nextSubscriptionType = $baseSubscription->subscription_type;
-        }
 
         // get chain of following subscriptions; include those possibly already upgraded
         $fs = $this->paymentsRepository->followingSubscriptions($baseSubscription);
@@ -59,11 +50,6 @@ trait UpgraderTrait
     public function getBaseSubscription(): ?ActiveRow
     {
         return $this->baseSubscription;
-    }
-
-    public function getNextSubscriptionType(): ?ActiveRow
-    {
-        return $this->nextSubscriptionType;
     }
 
     public function setBasePayment(ActiveRow $basePayment): UpgraderInterface

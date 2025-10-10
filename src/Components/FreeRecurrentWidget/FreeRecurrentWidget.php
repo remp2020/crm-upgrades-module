@@ -7,6 +7,8 @@ use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
 use Crm\ApplicationModule\Presenters\FrontendPresenter;
 use Crm\ApplicationModule\UI\Form;
+use Crm\PaymentsModule\Models\RecurrentPaymentsResolver;
+use Crm\PaymentsModule\Repositories\RecurrentPaymentsRepository;
 use Crm\UpgradesModule\Models\Upgrade\AvailableUpgraders;
 use Crm\UpgradesModule\Models\Upgrade\FreeRecurrentUpgrade;
 use Crm\UpgradesModule\Models\Upgrade\SubsequentUpgradeInterface;
@@ -27,6 +29,10 @@ class FreeRecurrentWidget extends BaseLazyWidget
 
     private $availableUpgraders;
 
+    private $recurrentPaymentsRepository;
+
+    private $recurrentPaymentsResolver;
+
     private $user;
 
     public function __construct(
@@ -34,12 +40,16 @@ class FreeRecurrentWidget extends BaseLazyWidget
         ApplicationConfig $applicationConfig,
         Translator $translator,
         AvailableUpgraders $availableUpgraders,
+        RecurrentPaymentsRepository $recurrentPaymentsRepository,
+        RecurrentPaymentsResolver $recurrentPaymentsResolver,
         User $user,
     ) {
         parent::__construct($lazyWidgetManager);
         $this->applicationConfig = $applicationConfig;
         $this->translator = $translator;
         $this->availableUpgraders = $availableUpgraders;
+        $this->recurrentPaymentsRepository = $recurrentPaymentsRepository;
+        $this->recurrentPaymentsResolver = $recurrentPaymentsResolver;
         $this->user = $user;
     }
 
@@ -66,6 +76,13 @@ class FreeRecurrentWidget extends BaseLazyWidget
         $this['upgradeForm']['upgrade_option_tags']->setValue(Json::encode($params['upgrade_option_tags'] ?? null));
         $this['upgradeForm']['content_access']->setValue(Json::encode($params['content_access']));
 
+        $basePayment = $params['upgrader']->getBasePayment();
+        $recurrentPayment = $this->recurrentPaymentsRepository->recurrent($basePayment);
+        $currentlyFollowingSubscriptionType = $this->recurrentPaymentsResolver->resolveSubscriptionType($recurrentPayment);
+        $futureFollowingSubscriptionType = $params['upgrader']->getFutureFollowingSubscriptionType($recurrentPayment);
+
+        $this->template->currentlyFollowingSubscriptionType = $currentlyFollowingSubscriptionType;
+        $this->template->futureFollowingSubscriptionType = $futureFollowingSubscriptionType;
         $this->template->subsequentUpgrades = $subsequentUpgrades;
         $this->template->upgrader = $params['upgrader'];
         $this->template->cmsUrl = $this->applicationConfig->get('cms_url');
