@@ -134,8 +134,18 @@ class AvailableUpgraders
             $schemas = $this->upgradeSchemasRepository->allForSubscriptionType($baseSubscriptionType);
             if ($schemas->count()) {
                 foreach ($schemas as $schema) {
+                    // Allow some headroom for slightly different subscription type lengths when upgrading. This exists
+                    // to allow direct (!) subscription type upgrades from 31->28 days, or from 364->365 days.
+                    //
+                    // Some limitation still needs to exist, otherwise upgrade schema could unintentionally display
+                    // users upgrade from 31 days to 365 days (skipping the intended upgrade 31->31) just because
+                    // it would have better profitability score.
+                    $targetSubscriptionTypeLengthFrom = (int) $baseSubscriptionType->length * 0.85;
+                    $targetSubscriptionTypeLengthTo = (int) $baseSubscriptionType->length * 1.15;
+
                     $availableOptions += $schema
                         ->related('upgrade_options')
+                        ->where('subscription_type_id IS NULL OR subscription_type.length BETWEEN ? AND ?', $targetSubscriptionTypeLengthFrom, $targetSubscriptionTypeLengthTo)
                         ->fetchAll();
                 }
                 if (count($availableOptions)) {
