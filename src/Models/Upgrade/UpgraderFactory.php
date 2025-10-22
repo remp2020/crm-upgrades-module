@@ -6,7 +6,9 @@ use Crm\ApplicationModule\Models\NowTrait;
 use Crm\ApplicationModule\Models\ResettableInterface;
 use Crm\SubscriptionsModule\Repositories\ContentAccessRepository;
 use Crm\SubscriptionsModule\Repositories\SubscriptionTypesRepository;
+use Crm\UpgradesModule\Events\BeforeResolveSubscriptionTypeEvent;
 use Crm\UpgradesModule\Repositories\UpgradeOptionsRepository;
+use League\Event\Emitter;
 use Nette\Caching\Cache;
 use Nette\Caching\Storage;
 use Nette\Database\Table\ActiveRow;
@@ -28,6 +30,7 @@ class UpgraderFactory implements ResettableInterface
         private readonly Storage $cacheStorage,
         private readonly ContentAccessRepository $contentAccessRepository,
         private readonly UpgradeOptionsRepository $upgradeOptionsRepository,
+        private readonly Emitter $emitter,
     ) {
     }
 
@@ -82,10 +85,19 @@ class UpgraderFactory implements ResettableInterface
                 throw new \Exception("Cannot determine target subscription type for upgrade option [{$upgradeOption->id}], config missing");
             }
 
-            $subscriptionType = $this->resolveTargetSubscriptionType(
+            $beforeResolveTargetSubscriptionTypeEvent = new BeforeResolveSubscriptionTypeEvent(
                 baseSubscriptionType: $baseSubscriptionType,
-                config: $config,
+                upgradeConfig: $config,
             );
+            $this->emitter->emit($beforeResolveTargetSubscriptionTypeEvent);
+            $subscriptionType = $beforeResolveTargetSubscriptionTypeEvent->getResolvedSubscriptionType();
+
+            if (!$subscriptionType) {
+                $subscriptionType = $this->resolveTargetSubscriptionType(
+                    baseSubscriptionType: $baseSubscriptionType,
+                    config: $config,
+                );
+            }
 
             if (!$subscriptionType) {
                 // upgrade option wouldn't give us any extra content access, we already have what's required

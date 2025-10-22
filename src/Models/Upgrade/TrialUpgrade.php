@@ -11,6 +11,7 @@ use Crm\SubscriptionsModule\Repositories\ContentAccessRepository;
 use Crm\SubscriptionsModule\Repositories\SubscriptionMetaRepository;
 use Crm\SubscriptionsModule\Repositories\SubscriptionTypesRepository;
 use Crm\SubscriptionsModule\Repositories\SubscriptionsRepository;
+use Crm\UpgradesModule\Events\BeforeResolveSubscriptionTypeEvent;
 use Crm\UpgradesModule\Repositories\SubscriptionUpgradesRepository;
 use Crm\UpgradesModule\UpgradesModule;
 use League\Event\Emitter;
@@ -30,6 +31,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
     public const SUBSCRIPTION_META_TRIAL_EXPIRED = 'trial_expired';
     public const SUBSCRIPTION_META_TRIAL_UPGRADE_CONFIG = 'trial_upgrade_config';
     public const SUBSCRIPTION_META_TRIAL_FINALIZED = 'trial_finalized';
+    public const SUBSCRIPTION_META_TRIAL_FINALIZED_SUBSCRIPTION_UPGRADE_ID = 'trial_finalized_subscription_upgrade_id';
     public const UPGRADE_OPTION_CONFIG_ELIGIBLE_CONTENT_ACCESS = 'eligible_content';
     public const UPGRADE_OPTION_CONFIG_SUBSCRIPTION_TYPE_CODE = 'trial_subscription_type_code';
     public const UPGRADE_OPTION_CONFIG_SALES_FUNNEL_ID = 'sales_funnel_id';
@@ -243,14 +245,24 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
             )->fetch()->value,
             forceArrays: true,
         );
+        $resolveUpgradeConfig = [
+            'require_content' => $targetContentAccess,
+            'omit_content' => $upgradeConfig['omit_content'] ?? [],
+        ];
 
-        $targetSubscriptionType = $this->upgraderFactory->resolveTargetSubscriptionType(
+        $beforeResolveTargetSubscriptionTypeEvent = new BeforeResolveSubscriptionTypeEvent(
             baseSubscriptionType: $basePayment->subscription_type,
-            config: [
-                'require_content' => $targetContentAccess,
-                'omit_content' => $upgradeConfig['omit_content'] ?? [],
-            ],
+            upgradeConfig: $resolveUpgradeConfig,
         );
+        $this->emitter->emit($beforeResolveTargetSubscriptionTypeEvent);
+
+        $targetSubscriptionType = $beforeResolveTargetSubscriptionTypeEvent->getResolvedSubscriptionType();
+        if (!$targetSubscriptionType) {
+            $targetSubscriptionType = $this->upgraderFactory->resolveTargetSubscriptionType(
+                baseSubscriptionType: $basePayment->subscription_type,
+                config: $resolveUpgradeConfig,
+            );
+        }
         if (!$targetSubscriptionType) {
             Debugger::log("Unable to finalize trial upgrade, subscription '{$baseSubscription->id} can't resolve target subscription type for '{$basePayment->subscription_type->code}'.");
             return false;
@@ -274,14 +286,14 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
             RecurrentPaymentStateEnum::UserStop->value,
         ];
 
+        $baseSubscription = $this->subscriptionsRepository->find($baseSubscription->id);
+        $subscriptionUpgradeRow = $this->subscriptionUpgradesRepository->getTable()
+            ->where('base_subscription_id = ?', $baseSubscription->id)
+            ->fetch();
+
         if ($recurrentPayment && in_array($recurrentPayment->state, $statesToHandle, true)) {
             // determine how far to move recurrent charge, and move it
-            $baseSubscription = $this->subscriptionsRepository->find($baseSubscription->id);
-            $upgradedSubscription = $this->subscriptionUpgradesRepository->getTable()
-                ->where('base_subscription_id = ?', $baseSubscription->id)
-                ->fetch()
-                ->upgraded_subscription;
-
+            $upgradedSubscription = $subscriptionUpgradeRow->upgraded_subscription;
             $newEndTime = $upgradedSubscription->end_time;
             $diff = $originalEndTime->diff($newEndTime);
 
@@ -295,6 +307,11 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
             subscription: $trialSubscription,
             key: TrialUpgrade::SUBSCRIPTION_META_TRIAL_FINALIZED,
             value: true,
+        );
+        $this->subscriptionMetaRepository->add(
+            subscription: $trialSubscription,
+            key: TrialUpgrade::SUBSCRIPTION_META_TRIAL_FINALIZED_SUBSCRIPTION_UPGRADE_ID,
+            value: $subscriptionUpgradeRow->id,
         );
 
         return true;
