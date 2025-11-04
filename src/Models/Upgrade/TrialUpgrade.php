@@ -300,6 +300,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
             $this->recurrentPaymentsRepository->update($recurrentPayment, [
                 'charge_at' => (clone $recurrentPayment->charge_at)->add($diff),
                 'next_subscription_type_id' => $targetSubscriptionType->id,
+                'custom_amount' => null,
             ]);
         }
 
