@@ -221,12 +221,10 @@ class AvailableUpgraders
             }
 
             $baseContentAccessPairs = $this->contentAccessRepository
-                ->allForSubscriptionType($upgrader->getBaseSubscription()->subscription_type)
-                ->fetchPairs('name', 'name');
+                ->pairsForSubscriptionType($upgrader->getBaseSubscription()->subscription_type, 'name', 'name');
 
             $targetContentAccessPairs = $this->contentAccessRepository
-                ->allForSubscriptionType($upgrader->getTargetSubscriptionType())
-                ->fetchPairs('name', 'name');
+                ->pairsForSubscriptionType($upgrader->getTargetSubscriptionType(), 'name', 'name');
 
             $diff = array_diff($targetContentAccessPairs, $baseContentAccessPairs);
             if (empty($diff)) {

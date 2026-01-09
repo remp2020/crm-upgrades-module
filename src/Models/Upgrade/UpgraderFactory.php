@@ -133,8 +133,7 @@ class UpgraderFactory implements ResettableInterface
         $directUpgradeOption = null;
         foreach ($directUpgradeOptions as $directUpgradeOptionCandidate) {
             $optionContentAccess = $this->contentAccessRepository
-                ->allForSubscriptionType($directUpgradeOptionCandidate->subscription_type)
-                ->fetchPairs(null, 'name');
+                ->pairsForSubscriptionType($directUpgradeOptionCandidate->subscription_type, 'name', 'name');
             $unmatchedContentAccess = array_diff($optionContentAccess, $config['require_content']);
             if (count($unmatchedContentAccess) === 0) {
                 $directUpgradeOption = $directUpgradeOptionCandidate;

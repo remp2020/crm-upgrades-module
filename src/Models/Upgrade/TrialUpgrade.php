@@ -83,8 +83,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
             return false;
         }
 
-        $contentAccess = $this->contentAccessRepository->allForSubscriptionType($this->baseSubscription->subscription_type)
-            ->fetchPairs(null, 'name');
+        $contentAccess = $this->contentAccessRepository->pairsForSubscriptionType($this->baseSubscription->subscription_type, 'name', 'name');
 
         $diff = array_diff($this->eligibleContentAccess ?? ['web'], $contentAccess);
         if (!empty($diff)) {
