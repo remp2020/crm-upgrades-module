@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Crm\UpgradesModule\Models\Upgrade;
 
 use Crm\ApplicationModule\Hermes\HermesMessage;
@@ -14,6 +16,8 @@ use Crm\SubscriptionsModule\Repositories\SubscriptionsRepository;
 use Crm\UpgradesModule\Events\BeforeResolveSubscriptionTypeEvent;
 use Crm\UpgradesModule\Repositories\SubscriptionUpgradesRepository;
 use Crm\UpgradesModule\UpgradesModule;
+use DateInterval;
+use Exception;
 use League\Event\Emitter;
 use Nette\Database\Table\ActiveRow;
 use Nette\Database\Table\Selection;
@@ -73,14 +77,25 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
             return false;
         }
 
-        $trialAlreadyExpired = $this->subscriptionMetaRepository->getTable()
+        // Check only the latest trial - restored trials create new subscriptions without trial_expired meta.
+        $latestTrialMeta = $this->subscriptionMetaRepository->getTable()
             ->where('subscription.user_id = ?', $this->baseSubscription->user_id)
             ->where('subscription.subscription_type_id = ?', $this->trialSubscriptionType->id)
-            ->where('key = ?', self::SUBSCRIPTION_META_TRIAL_EXPIRED)
+            ->where('key IN ?', [self::SUBSCRIPTION_META_TRIAL_ACCEPTED, self::SUBSCRIPTION_META_TRIAL_EXPIRED])
+            ->order('subscription_id DESC')
+            ->limit(1)
             ->fetch();
 
-        if ($trialAlreadyExpired) {
-            return false;
+        if ($latestTrialMeta) {
+            $latestTrialSubscription = $latestTrialMeta->subscription;
+            $latestTrialHasExpired = $this->subscriptionMetaRepository->exists(
+                $latestTrialSubscription,
+                self::SUBSCRIPTION_META_TRIAL_EXPIRED,
+            );
+
+            if ($latestTrialHasExpired) {
+                return false;
+            }
         }
 
         $contentAccess = $this->contentAccessRepository->pairsForSubscriptionType($this->baseSubscription->subscription_type, 'name', 'name');
@@ -134,7 +149,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
         return $this->trialPeriodDays;
     }
 
-    public function upgrade(): bool
+    public function upgrade(?DateTime $trialPeriodEnd = null): bool
     {
         $eventParams = [
             'user_id' => $this->basePayment->user_id,
@@ -151,7 +166,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
             HermesMessage::PRIORITY_DEFAULT,
         );
 
-        $trialPeriodEnd = $this->getTrialPeriodEnd();
+        $trialPeriodEnd = $trialPeriodEnd ?? $this->getTrialPeriodEnd();
         $selectedTrialEndTime = $this->baseSubscription->end_time;
 
         if ($selectedTrialEndTime > $trialPeriodEnd) {
@@ -168,7 +183,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
 
         $trialSubscription = $this->subscriptionsRepository->add(
             subscriptionType: $this->trialSubscriptionType,
-            isRecurrent: $this->baseSubscription->is_recurrent,
+            isRecurrent: (bool) $this->baseSubscription->is_recurrent,
             isPaid: false,
             user: $this->baseSubscription->user,
             type: UpgradesModule::SUBSCRIPTION_TYPE_UPGRADE,
@@ -207,6 +222,34 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
         ]);
     }
 
+    public function restore(ActiveRow $expiredTrialSubscription): bool
+    {
+        $latestEndTimeValue = $this->subscriptionMetaRepository->getMetaValue(
+            $expiredTrialSubscription,
+            self::SUBSCRIPTION_META_TRIAL_LATEST_END_TIME,
+        );
+
+        $originalTrialPeriodEnd = DateTime::from($latestEndTimeValue);
+        if ($this->now() > $originalTrialPeriodEnd) {
+            return false;
+        }
+
+        $baseSubscription = $this->getActiveEligibleSubscription($expiredTrialSubscription->user_id)->fetch();
+        if (!$baseSubscription) {
+            return false;
+        }
+
+        $basePayment = $this->paymentsRepository->subscriptionPayment($baseSubscription);
+        if (!$basePayment) {
+            return false;
+        }
+
+        $this->setBaseSubscription($baseSubscription);
+        $this->setBasePayment($basePayment);
+
+        return $this->upgrade($originalTrialPeriodEnd);
+    }
+
     public function finalize(ActiveRow $trialSubscription)
     {
         $trialFinalized = $this->subscriptionMetaRepository
@@ -226,7 +269,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
         if ($this->now() < DateTime::from($latestEndTime->value)) {
             // We are attempting to finalize upgrade before end of the trial period. This can only happen after the trial
             // period ended, otherwise user would lose an option to cancel trial within the allowed period.
-            throw new \Exception("Unable to finalize trial subscription '{$trialSubscription->id}', trial period is still ongoing.");
+            throw new Exception("Unable to finalize trial subscription '{$trialSubscription->id}', trial period is still ongoing.");
         }
 
         $basePayment = $this->paymentsRepository->subscriptionPayment($baseSubscription);
@@ -342,7 +385,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
 
     public function getTrialPeriodEnd(): \DateTime
     {
-        $trialInterval = new \DateInterval('P' . $this->trialPeriodDays . 'D');
+        $trialInterval = new DateInterval('P' . $this->trialPeriodDays . 'D');
         return $this->now()->add($trialInterval);
     }
 

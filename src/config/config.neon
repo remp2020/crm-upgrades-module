@@ -17,6 +17,8 @@ services:
 	- Crm\UpgradesModule\Components\ShortWidget\ShortWidget
 	- Crm\UpgradesModule\Components\FreeRecurrentWidget\FreeRecurrentWidget
 	- Crm\UpgradesModule\Components\UserPaymentsListingBadge\UserPaymentsListingBadge
+	- Crm\UpgradesModule\Components\RestoreTrialWidget\RestoreTrialWidget
+	- Crm\UpgradesModule\Components\RestoreTrialWidget\RestoreTrialModalWidget
 	- Crm\UpgradesModule\Models\Upgrade\AvailableUpgraders
 	- Crm\UpgradesModule\Models\Upgrade\ActualUserSubscriptions
 	- Crm\UpgradesModule\Models\Upgrade\SpecificUserSubscriptions

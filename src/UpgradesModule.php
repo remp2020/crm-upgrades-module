@@ -14,6 +14,8 @@ use Crm\UpgradesModule\Components\AvailableUpgradesForSubscriptionTypeWidget\Ava
 use Crm\UpgradesModule\Components\FreeRecurrentWidget\FreeRecurrentWidget;
 use Crm\UpgradesModule\Components\PaidExtendWidget\PaidExtendWidget;
 use Crm\UpgradesModule\Components\PaidRecurrentWidget\PaidRecurrentWidget;
+use Crm\UpgradesModule\Components\RestoreTrialWidget\RestoreTrialModalWidget;
+use Crm\UpgradesModule\Components\RestoreTrialWidget\RestoreTrialWidget;
 use Crm\UpgradesModule\Components\ShortWidget\ShortWidget;
 use Crm\UpgradesModule\Components\UserPaymentsListingBadge\UserPaymentsListingBadge;
 use Crm\UpgradesModule\DataProviders\BaseSubscriptionDataProvider;
@@ -58,6 +60,16 @@ class UpgradesModule extends CrmModule
             'subscription_types_admin.show.right',
             AvailableUpgradesForSubscriptionTypeWidget::class,
             500,
+        );
+
+        $widgetManager->registerWidget(
+            'subscriptions.admin.user_subscriptions_listing.action.menu',
+            RestoreTrialWidget::class,
+        );
+
+        $widgetManager->registerWidget(
+            'subscriptions.admin.user_subscriptions_listing.action',
+            RestoreTrialModalWidget::class,
         );
     }
 

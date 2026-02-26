@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Crm\UpgradesModule\Tests;
 
 use Crm\ApplicationModule\Models\Event\LazyEventEmitter;
@@ -82,6 +84,7 @@ class TrialUpgradeTest extends DatabaseTestCase
     private RecurrentPaymentsRepository $recurrentPaymentsRepository;
     private SpecificUserSubscriptions $upgradeableSubscriptions;
     private SubscriptionMetaRepository $subscriptionMetaRepository;
+    private TrialUpgrade $trialUpgrade;
 
     public function setUp(): void
     {
@@ -96,6 +99,7 @@ class TrialUpgradeTest extends DatabaseTestCase
         $this->recurrentPaymentsRepository = $this->getRepository(RecurrentPaymentsRepository::class);
         $this->upgradeableSubscriptions = $this->inject(SpecificUserSubscriptions::class);
         $this->subscriptionMetaRepository = $this->inject(SubscriptionMetaRepository::class);
+        $this->trialUpgrade = $this->inject(UpgraderFactory::class)->getUpgraders()[TrialUpgrade::TYPE];
 
         /** @var LazyEventEmitter $lazyEventEmitter */
         $lazyEventEmitter = $this->inject(LazyEventEmitter::class);
@@ -216,6 +220,7 @@ class TrialUpgradeTest extends DatabaseTestCase
             UsersRepository::class,
             UserMetaRepository::class,
             SubscriptionsRepository::class,
+            SubscriptionMetaRepository::class,
             PaymentsRepository::class,
             PaymentMetaRepository::class,
             PaymentItemsRepository::class,
@@ -578,6 +583,69 @@ class TrialUpgradeTest extends DatabaseTestCase
         ];
     }
 
+    public static function restoreDataProvider(): array
+    {
+        // now: 2021-04-05
+        // trial length: 90 days (ends 2021-07-04)
+
+        return [
+            'Restore_Expired_ShouldCreateNewSubscription' => [
+                'payments' => [
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2021-02-04', 'end' => '2022-02-04'],
+                ],
+                'expireTrial' => true,
+                'expireAt' => null,
+                'restoreAt' => '2021-04-05',
+                'expectedRestoreResult' => '2021-07-04',
+            ],
+            'Restore_CappedToBaseSubscriptionEnd' => [
+                'payments' => [
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2020-05-05', 'end' => '2021-05-05'],
+                ],
+                'expireTrial' => true,
+                'expireAt' => null,
+                'restoreAt' => '2021-04-05',
+                'expectedRestoreResult' => '2021-05-05',
+            ],
+            'Restore_OriginalTrialPeriodPassed_ShouldReturnNull' => [
+                'payments' => [
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2021-02-04', 'end' => '2022-02-04'],
+                ],
+                'expireTrial' => true,
+                'expireAt' => null,
+                'restoreAt' => '2021-07-10',
+                'expectedRestoreResult' => null,
+            ],
+            'Restore_NoActiveBaseSubscription_ShouldReturnNull' => [
+                'payments' => [
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2021-02-04', 'end' => '2021-04-20'],
+                ],
+                'expireTrial' => true,
+                'expireAt' => null,
+                'restoreAt' => '2021-04-25',
+                'expectedRestoreResult' => null,
+            ],
+            'Restore_PreservesGap_ShouldStartAtRestoreTime' => [
+                'payments' => [
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2021-02-04', 'end' => '2022-02-04'],
+                ],
+                'expireTrial' => true,
+                'expireAt' => null,
+                'restoreAt' => '2021-04-08',
+                'expectedRestoreResult' => '2021-07-04',
+            ],
+            'Restore_PartialUsage_ShouldCreateOneMonthSubscription' => [
+                'payments' => [
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2021-02-04', 'end' => '2022-02-04'],
+                ],
+                'expireTrial' => true,
+                'expireAt' => '2021-06-04',
+                'restoreAt' => '2021-06-04',
+                'expectedRestoreResult' => '2021-07-04',
+            ],
+        ];
+    }
+
     #[DataProvider('trialConfigDataProvider')]
     public function testTrialUpgradeConfiguration(array $configChanges, bool $shouldBeUsable)
     {
@@ -849,6 +917,7 @@ class TrialUpgradeTest extends DatabaseTestCase
         $this->inject(PaymentStatusChangeHandler::class)->setNow($now);
         $this->inject(UpgraderFactory::class)->setNow($now);
         $this->inject(TrialSubscriptionEndsEventHandler::class)->setNow($now);
+        $this->trialUpgrade->setNow($now);
     }
 
     private function initUpgradedState($payments)
@@ -956,5 +1025,108 @@ class TrialUpgradeTest extends DatabaseTestCase
             $this->recurrentPaymentsRepository->update($rp, $data);
         }
         return $payment;
+    }
+
+    #[DataProvider('restoreDataProvider')]
+    public function testRestore($payments, $expireTrial, $expireAt, $restoreAt, $expectedRestoreResult): void
+    {
+        $user = $this->initUpgradedState($payments);
+
+        $trialSubscription = $this->subscriptionsRepository->getTable()
+            ->where('user_id = ?', $user->id)
+            ->where('subscription_type.code = ?', self::SUBSCRIPTION_TYPE_PREMIUM_TRIAL)
+            ->fetch();
+
+        $this->trialUpgrade->applyConfig([
+            TrialUpgrade::UPGRADE_OPTION_CONFIG_SUBSCRIPTION_TYPE_CODE => self::SUBSCRIPTION_TYPE_PREMIUM_TRIAL,
+        ]);
+
+        if ($expireTrial) {
+            // Set time before expiring if expireAt is specified
+            if ($expireAt !== null) {
+                $this->now = DateTime::from($expireAt);
+                $this->setNow($this->now);
+            }
+
+            $this->trialUpgrade->expire($trialSubscription);
+            $trialSubscription = $this->subscriptionsRepository->find($trialSubscription->id);
+
+            $this->assertTrue($this->subscriptionMetaRepository->exists(
+                $trialSubscription,
+                TrialUpgrade::SUBSCRIPTION_META_TRIAL_EXPIRED,
+            ));
+        }
+
+        $this->now = DateTime::from($restoreAt);
+        $this->setNow($this->now);
+        $result = $this->trialUpgrade->restore($trialSubscription);
+
+        if ($expectedRestoreResult === null) {
+            $this->assertFalse($result);
+        } else {
+            $this->assertTrue($result);
+
+            // Query for the newly created subscription to verify its properties
+            $newTrialSubscription = $this->subscriptionsRepository->getTable()
+                ->where('user_id = ?', $user->id)
+                ->where('subscription_type.code = ?', self::SUBSCRIPTION_TYPE_PREMIUM_TRIAL)
+                ->where('subscriptions.id != ?', $trialSubscription->id)
+                ->order('subscriptions.created_at DESC')
+                ->fetch();
+
+            $this->assertNotNull($newTrialSubscription);
+            $this->assertEquals($this->now, $newTrialSubscription->start_time);
+            $this->assertEquals(DateTime::from($expectedRestoreResult), $newTrialSubscription->end_time);
+
+            $this->assertTrue($this->subscriptionMetaRepository->exists(
+                $newTrialSubscription,
+                TrialUpgrade::SUBSCRIPTION_META_TRIAL_ACCEPTED,
+            ));
+            $this->assertFalse($this->subscriptionMetaRepository->exists(
+                $newTrialSubscription,
+                TrialUpgrade::SUBSCRIPTION_META_TRIAL_EXPIRED,
+            ));
+        }
+    }
+
+    public function testIsUsableAfterRestore(): void
+    {
+        $user = $this->initUpgradedState([
+            ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2021-02-04', 'end' => '2022-02-04'],
+        ]);
+
+        $trialSubscription = $this->subscriptionsRepository->getTable()
+            ->where('user_id = ?', $user->id)
+            ->where('subscription_type.code = ?', self::SUBSCRIPTION_TYPE_PREMIUM_TRIAL)
+            ->fetch();
+
+        $this->trialUpgrade->applyConfig([
+            TrialUpgrade::UPGRADE_OPTION_CONFIG_SUBSCRIPTION_TYPE_CODE => self::SUBSCRIPTION_TYPE_PREMIUM_TRIAL,
+        ]);
+
+        $this->trialUpgrade->expire($trialSubscription);
+
+        $this->availableUpgraders->setUpgradeableSubscriptions($this->upgradeableSubscriptions);
+        $upgradersAfterExpire = $this->availableUpgraders->all($user->id);
+        $this->assertEmpty($upgradersAfterExpire, 'No trial upgraders should be available after trial expired');
+
+        $result = $this->trialUpgrade->restore($trialSubscription);
+        $this->assertTrue($result, 'Trial restore should succeed');
+
+        $upgradersAfterRestore = $this->availableUpgraders->all($user->id);
+        $this->assertNotEmpty($upgradersAfterRestore, 'Trial upgrader should be available after restore');
+
+        $restoredTrialSubscription = $this->subscriptionsRepository->getTable()
+            ->where('user_id = ?', $user->id)
+            ->where('subscription_type.code = ?', self::SUBSCRIPTION_TYPE_PREMIUM_TRIAL)
+            ->where('subscriptions.id != ?', $trialSubscription->id)
+            ->order('subscriptions.created_at DESC')
+            ->fetch();
+        $this->assertNotNull($restoredTrialSubscription, 'Restored trial subscription should exist');
+
+        $this->trialUpgrade->expire($restoredTrialSubscription);
+
+        $upgradersAfterSecondExpire = $this->availableUpgraders->all($user->id);
+        $this->assertEmpty($upgradersAfterSecondExpire, 'No trial upgraders should be available after restored trial expired');
     }
 }

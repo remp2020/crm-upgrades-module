@@ -27,6 +27,16 @@ admin:
         paid_extend: "Non-recurrent with payment"
 
 components:
+    restore_trial_widget:
+        button_label: Restore trial subscription
+        confirm: "By continuing, user %email% will have trial subscription <strong>%subscriptionType%</strong> restored until <strong>%endTime%</strong>. Do you want to continue?"
+        modal_title: Restore trial subscription
+        confirm_button: Restore
+        cancel_button: Cancel
+        success: Trial subscription has been successfully restored.
+        error:
+            restoration_not_allowed: Trial restoration is not allowed. The original trial period has passed or no eligible subscription found.
+
     available_upgrades_for_subscription_type:
         header: Upgrades
         tooltip: "Upgrade is possible to the following subscription types. The resulting offer to the user is affected by the upgrade settings, the start and end of the subscription and the status of the recurring payment."

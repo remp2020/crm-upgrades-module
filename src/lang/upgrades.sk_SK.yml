@@ -27,6 +27,16 @@ admin:
         paid_extend: "Nerekurentné s platbou"
 
 components:
+    restore_trial_widget:
+        button_label: Obnoviť skúšobné predplatné
+        confirm: "Pokračovaním bude používateľovi %email% obnovené skúšobné predplatné <strong>%subscriptionType%</strong> do <strong>%endTime%</strong>. Chcete pokračovať?"
+        modal_title: Obnoviť skúšobné predplatné
+        confirm_button: Obnoviť
+        cancel_button: Zrušiť
+        success: Skúšobné predplatné bolo úspešne obnovené.
+        error:
+            restoration_not_allowed: Obnova skúšobného predplatného nie je povolená. Pôvodné skúšobné obdobie uplynulo alebo nebolo nájdené oprávnené predplatné.
+
     available_upgrades_for_subscription_type:
         header: Upgrade
         tooltip: "Upgrade je možný na nasledujúce typy predplatného. Výslednu ponuku pre používateľa ovplyvňujú nastavenia upgradu, začiatok a koniec predplatného a stav rekurentnej platby."
