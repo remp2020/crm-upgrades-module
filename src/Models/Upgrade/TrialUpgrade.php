@@ -287,14 +287,13 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
             )->fetch()->value,
             forceArrays: true,
         );
-        $resolveUpgradeConfig = [
-            'require_content' => $targetContentAccess,
-            'omit_content' => $upgradeConfig['omit_content'] ?? [],
-        ];
+        // ensure we have these two fields
+        $upgradeConfig['require_content'] = $targetContentAccess;
+        $upgradeConfig['omit_content'] = $upgradeConfig['omit_content'] ?? [];
 
         $beforeResolveTargetSubscriptionTypeEvent = new BeforeResolveSubscriptionTypeEvent(
             baseSubscriptionType: $basePayment->subscription_type,
-            upgradeConfig: $resolveUpgradeConfig,
+            upgradeConfig: $upgradeConfig,
         );
         $this->emitter->emit($beforeResolveTargetSubscriptionTypeEvent);
 
@@ -302,7 +301,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
         if (!$targetSubscriptionType) {
             $targetSubscriptionType = $this->upgraderFactory->resolveTargetSubscriptionType(
                 baseSubscriptionType: $basePayment->subscription_type,
-                config: $resolveUpgradeConfig,
+                config: $upgradeConfig,
             );
         }
         if (!$targetSubscriptionType) {
