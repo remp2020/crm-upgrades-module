@@ -13,7 +13,7 @@ use DateTime;
  */
 trait SplitSubscriptionTrait
 {
-    private function splitSubscription(DateTime $newSubscriptionEndTime, DateTime $newSubscriptionStartTime = null)
+    private function splitSubscription(DateTime $newSubscriptionEndTime, ?DateTime $newSubscriptionStartTime = null)
     {
         if (!$newSubscriptionStartTime) {
             $newSubscriptionStartTime = $this->now();
