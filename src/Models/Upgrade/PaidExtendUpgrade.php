@@ -131,7 +131,7 @@ class PaidExtendUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
         $this->paymentsRepository->update($newPayment, [
             'upgrade_type' => $this->getType(),
             'note' => "Paid extend upgrade from subscription type '{$this->baseSubscription->subscription_type->name}' to '{$this->targetSubscriptionType->name}'",
-            'modified_at' => new DateTime(),
+            'updated_at' => new DateTime(),
         ]);
 
         $paymentMeta = [

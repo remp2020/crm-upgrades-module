@@ -106,7 +106,7 @@ class ShortUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
 
         $this->paymentsRepository->update($this->basePayment, [
             'upgrade_type' => self::TYPE,
-            'modified_at' => new DateTime(),
+            'updated_at' => new DateTime(),
         ]);
 
         $this->subscriptionUpgradesRepository->add(

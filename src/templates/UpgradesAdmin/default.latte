@@ -53,7 +53,7 @@
           {foreach $payments as $payment}
 		    <tr>
 		      <td><span class="label label-default">{$payment->upgrade_type}</span></td>
-		      <td>{$payment->modified_at|userDate}</td>
+		      <td>{$payment->updated_at|userDate}</td>
 		      <td>
 		      	<code>{$payment->variable_symbol}</code>
 		      	<i n:if="$payment->note" class="fa fa-info-circle text-danger fa-wh" data-toggle="tooltip" data-placement="top" title="{$payment->note|breaklines}"></i>

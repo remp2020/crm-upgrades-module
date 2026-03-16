@@ -34,7 +34,7 @@ class UpgradesAdminPresenter extends AdminPresenter
             $availableTypes[] = $upgraderType;
         }
 
-        $payments = $this->paymentsRepository->all()->where($where)->order('modified_at DESC');
+        $payments = $this->paymentsRepository->all()->where($where)->order('updated_at DESC');
 
         $pnp = new PreviousNextPaginator();
         $this->addComponent($pnp, 'paginator');
@@ -59,7 +59,7 @@ class UpgradesAdminPresenter extends AdminPresenter
         }
         $graphDataItem1->setCriteria((new Criteria())
             ->setTableName('payments')
-            ->setTimeField('modified_at')
+            ->setTimeField('updated_at')
             ->setWhere($upgradeTypeWhere)
             ->setValueField('COUNT(*)')
             ->setStart('-1 month'))
@@ -67,7 +67,7 @@ class UpgradesAdminPresenter extends AdminPresenter
 
         $graphDataItem2->setCriteria((new Criteria())
             ->setTableName('payments')
-            ->setTimeField('modified_at')
+            ->setTimeField('updated_at')
             ->setWhere($upgradeTypeWhere . ' AND payments.status = \'paid\'')
             ->setValueField('COUNT(*)')
             ->setStart('-1 month'))

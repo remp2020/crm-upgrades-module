@@ -118,7 +118,7 @@ class FreeRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterf
 
         $this->paymentsRepository->update($this->basePayment, [
             'note' => $this->basePayment->note ? $this->basePayment->note . "\n" . $note : $note,
-            'modified_at' => new DateTime(),
+            'updated_at' => new DateTime(),
             'upgrade_type' => self::TYPE,
         ]);
 
