@@ -124,9 +124,18 @@ class UpgraderFactory implements ResettableInterface
             return null;
         }
 
+        // Allow some headroom for slightly different subscription type lengths when upgrading. This exists
+        // to allow direct (!) subscription type upgrades from 31->28 days, or from 364->365 days.
+        //
+        // Some limitation still needs to exist, otherwise upgrade schema could unintentionally display
+        // users upgrade from 31 days to 365 days (skipping the intended upgrade 31->31) just because
+        // it would have better profitability score.
+        $targetSubscriptionTypeLengthFrom = (int) $baseSubscriptionType->length * 0.85;
+        $targetSubscriptionTypeLengthTo = (int) $baseSubscriptionType->length * 1.15;
+
         $directUpgradeOptions = $this->upgradeOptionsRepository->getTable()
             ->where('upgrade_options.subscription_type_id IS NOT NULL')
-            ->where('subscription_type.length = ?', $baseSubscriptionType->length)
+            ->where('subscription_type.length BETWEEN ? AND ?', $targetSubscriptionTypeLengthFrom, $targetSubscriptionTypeLengthTo)
             ->where('upgrade_schema:subscription_type_upgrade_schemas.subscription_type_id = ?', $baseSubscriptionType->id)
             ->fetchAll();
 
