@@ -82,6 +82,7 @@ class AvailableUpgraders
         array $targetContentAccessNames = [],
         array $requiredUpgradeOptionTags = [],
         bool $enforceUpgradeOptionRequireContent = false,
+        bool $skipTargetSubscriptionTypeLengthVerification = false,
     ) {
         $this->error = null;
         if (!$userId) {
@@ -132,8 +133,11 @@ class AvailableUpgraders
         foreach ($candidates as $candidate) {
             $baseSubscriptionType = $candidate['subscriptionToUpgrade']->subscription_type;
             $schemas = $this->upgradeSchemasRepository->allForSubscriptionType($baseSubscriptionType);
-            if ($schemas->count()) {
-                foreach ($schemas as $schema) {
+
+            foreach ($schemas as $schema) {
+                $schemaOptions = $schema->related('upgrade_options');
+
+                if (!$skipTargetSubscriptionTypeLengthVerification) {
                     // Allow some headroom for slightly different subscription type lengths when upgrading. This exists
                     // to allow direct (!) subscription type upgrades from 31->28 days, or from 364->365 days.
                     //
@@ -143,16 +147,19 @@ class AvailableUpgraders
                     $targetSubscriptionTypeLengthFrom = (int) $baseSubscriptionType->length * 0.85;
                     $targetSubscriptionTypeLengthTo = (int) $baseSubscriptionType->length * 1.15;
 
-                    $availableOptions += $schema
-                        ->related('upgrade_options')
-                        ->where('subscription_type_id IS NULL OR subscription_type.length BETWEEN ? AND ?', $targetSubscriptionTypeLengthFrom, $targetSubscriptionTypeLengthTo)
-                        ->fetchAll();
+                    $schemaOptions->where(
+                        'subscription_type_id IS NULL OR subscription_type.length BETWEEN ? AND ?',
+                        $targetSubscriptionTypeLengthFrom,
+                        $targetSubscriptionTypeLengthTo,
+                    );
                 }
-                if (count($availableOptions)) {
-                    $basePayment = $candidate['basePayment'];
-                    $subscriptionToUpgrade = $candidate['subscriptionToUpgrade'];
-                    break;
-                }
+
+                $availableOptions += $schemaOptions->fetchAll();
+            }
+            if (count($availableOptions)) {
+                $basePayment = $candidate['basePayment'];
+                $subscriptionToUpgrade = $candidate['subscriptionToUpgrade'];
+                break;
             }
         }
 
