@@ -186,6 +186,66 @@ class BaseSubscriptionDataProviderTest extends DatabaseTestCase
         $this->assertFalse($this->recurrentPaymentsRepository->isStoppedBySubscription($upgradedSubscription));
     }
 
+    /**
+     * Reproduces the legacy state from helpdesk#4438: a paid_recurrent upgrade done by
+     * the pre-2024-10-22 PaidRecurrentUpgrade (commit 03e10c9937) that relocated the
+     * recurrent's parent_payment_id to the upgrade payment.
+     *
+     * Expected behaviour: BaseSubscriptionDataProvider detects the base subscription's
+     * payment no longer carries a recurrent and returns null (no redirect). Caller
+     * then checks the upgraded subscription directly and finds the active recurrent
+     * on the upgrade payment.
+     */
+    public function testLegacyPaidRecurrentWithRelocatedParentPayment(): void
+    {
+        $stBasic = $this->subscriptionTypesRepository->findByCode(self::SUBSCRIPTION_TYPE_BASIC);
+
+        $user = $this->inject(UserManager::class)->addNewUser('user@example.com', false, 'unknown', null, false);
+        $paymentItemContainer = new PaymentItemContainer();
+        $paymentItemContainer->addItems(SubscriptionTypePaymentItem::fromSubscriptionType($stBasic));
+        $payment = $this->makePayment($user, $stBasic, $paymentItemContainer);
+
+        $recurrent = $this->recurrentPaymentsRepository->recurrent($payment);
+        $this->assertNotNull($recurrent);
+
+        $this->upgradeableSubscriptions->setSpecificSubscriptions($user->id, $payment->subscription);
+        $this->availableUpgraders->setUpgradeableSubscriptions($this->upgradeableSubscriptions);
+        $baseSubscription = $payment->subscription;
+
+        $upgraders = $this->availableUpgraders->all($user->id);
+        $this->assertCount(1, $upgraders);
+
+        $upgrader = $upgraders[0];
+        $this->assertEquals(PaidRecurrentUpgrade::class, get_class($upgrader));
+        $result = $upgrader->upgrade();
+        $this->assertTrue($result);
+
+        $upgradedSubscription = $this->subscriptionUpgradesRepository
+            ->findBy('base_subscription_id', $baseSubscription->id)
+            ->upgraded_subscription;
+        $this->assertNotNull($upgradedSubscription);
+
+        $upgradePayment = $this->paymentsRepository->subscriptionPayment($upgradedSubscription);
+        $this->assertNotNull($upgradePayment);
+
+        // Simulate the legacy state: relocate the recurrent's parent_payment_id to the
+        // upgrade payment, as the pre-2024-10-22 PaidRecurrentUpgrade used to do.
+        $recurrent = $this->recurrentPaymentsRepository->recurrent($payment);
+        $this->assertNotNull($recurrent);
+        $this->recurrentPaymentsRepository->update($recurrent, [
+            'parent_payment_id' => $upgradePayment->id,
+        ]);
+
+        // Data provider refuses to redirect because the base subscription's payment no
+        // longer carries a recurrent.
+        $baseSubscriptionDataProvider = $this->inject(BaseSubscriptionDataProvider::class);
+        $this->assertNull($baseSubscriptionDataProvider->getPeriodBaseSubscription($upgradedSubscription));
+
+        // isStoppedBySubscription falls through to the upgraded subscription's own
+        // payment and finds the active recurrent there.
+        $this->assertFalse($this->recurrentPaymentsRepository->isStoppedBySubscription($upgradedSubscription));
+    }
+
     private function configureUpgradeOption(
         string $schema,
         ActiveRow $baseSubscriptionType,
