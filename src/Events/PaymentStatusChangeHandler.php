@@ -3,6 +3,7 @@
 namespace Crm\UpgradesModule\Events;
 
 use Crm\ApplicationModule\Models\NowTrait;
+use Crm\PaymentsModule\Events\PaymentChangeStatusEvent;
 use Crm\PaymentsModule\Events\PaymentEventInterface;
 use Crm\PaymentsModule\Models\Payment\PaymentStatusEnum;
 use Crm\PaymentsModule\Models\RecurrentPayment\RecurrentPaymentStateEnum;
@@ -19,6 +20,7 @@ use Crm\UpgradesModule\Repositories\SubscriptionUpgradesRepository;
 use Crm\UpgradesModule\UpgradesModule;
 use League\Event\AbstractListener;
 use League\Event\EventInterface;
+use Nette\Database\Table\ActiveRow;
 use Nette\Utils\Json;
 use Tracy\Debugger;
 use Tracy\ILogger;
@@ -66,10 +68,15 @@ class PaymentStatusChangeHandler extends AbstractListener
             return;
         }
 
-        $this->upgradeSubscriptionFromPayment($payment, $event);
+        $sendEmail = true;
+        if ($event instanceof PaymentChangeStatusEvent) {
+            $sendEmail = $event->getSendEmail();
+        }
+
+        $this->upgradeSubscriptionFromPayment($payment, $sendEmail);
     }
 
-    public function upgradeSubscriptionFromPayment($payment, $event)
+    public function upgradeSubscriptionFromPayment(ActiveRow $payment, bool $sendEmail)
     {
         $upgradedSubscription = null;
 
@@ -115,6 +122,8 @@ class PaymentStatusChangeHandler extends AbstractListener
             $changeTime,
             $newSubscriptionEndTime,
             "Upgrade from {$upgradedSubscription->subscription_type->name} to {$payment->subscription_type->name}",
+            null,
+            $sendEmail,
         );
 
         $this->paymentsRepository->update($payment, ['subscription_id' => $newSubscription]);
