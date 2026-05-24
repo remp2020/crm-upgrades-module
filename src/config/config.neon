@@ -25,6 +25,7 @@ services:
 	- Crm\UpgradesModule\Events\PaymentStatusChangeHandler
 	- Crm\UpgradesModule\Events\TrialSubscriptionEndsEventHandler
 	- Crm\UpgradesModule\DataProviders\BaseSubscriptionDataProvider
+	- Crm\UpgradesModule\Events\PreNotificationEventHandler
 
 	paidExtendWidget:
 		factory: Crm\UpgradesModule\Components\PaidExtendWidget\PaidExtendWidget

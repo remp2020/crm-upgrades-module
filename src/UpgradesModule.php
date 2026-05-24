@@ -20,7 +20,9 @@ use Crm\UpgradesModule\Components\ShortWidget\ShortWidget;
 use Crm\UpgradesModule\Components\UserPaymentsListingBadge\UserPaymentsListingBadge;
 use Crm\UpgradesModule\DataProviders\BaseSubscriptionDataProvider;
 use Crm\UpgradesModule\Events\PaymentStatusChangeHandler;
+use Crm\UpgradesModule\Events\PreNotificationEventHandler;
 use Crm\UpgradesModule\Events\TrialSubscriptionEndsEventHandler;
+use Crm\UsersModule\Events\PreNotificationEvent;
 
 class UpgradesModule extends CrmModule
 {
@@ -85,6 +87,11 @@ class UpgradesModule extends CrmModule
             SubscriptionEndsEvent::class,
             TrialSubscriptionEndsEventHandler::class,
             LazyEventEmitter::P_LOW,
+        );
+
+        $emitter->addListener(
+            PreNotificationEvent::class,
+            PreNotificationEventHandler::class,
         );
     }
 
