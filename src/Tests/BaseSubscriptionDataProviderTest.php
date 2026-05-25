@@ -227,7 +227,6 @@ class BaseSubscriptionDataProviderTest extends DatabaseTestCase
 
         $upgradePayment = $this->paymentsRepository->subscriptionPayment(
             subscription: $upgradedSubscription,
-            suppressTracing: true, // we only want whatever there's directly
         );
         $this->assertNotNull($upgradePayment);
 

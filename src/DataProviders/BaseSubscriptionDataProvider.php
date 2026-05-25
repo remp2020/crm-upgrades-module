@@ -34,7 +34,6 @@ final class BaseSubscriptionDataProvider implements BaseSubscriptionDataProvider
         $baseSubscription = $upgrade->base_subscription;
         $basePayment = $this->paymentsRepository->subscriptionPayment(
             subscription: $baseSubscription,
-            suppressTracing: true, // preventing infinite loop
         );
         if ($this->recurrentPaymentsRepository->recurrent($basePayment) === null) {
             return null;
