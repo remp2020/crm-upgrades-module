@@ -225,7 +225,10 @@ class BaseSubscriptionDataProviderTest extends DatabaseTestCase
             ->upgraded_subscription;
         $this->assertNotNull($upgradedSubscription);
 
-        $upgradePayment = $this->paymentsRepository->subscriptionPayment($upgradedSubscription);
+        $upgradePayment = $this->paymentsRepository->subscriptionPayment(
+            subscription: $upgradedSubscription,
+            suppressTracing: true, // we only want whatever there's directly
+        );
         $this->assertNotNull($upgradePayment);
 
         // Simulate the legacy state: relocate the recurrent's parent_payment_id to the

@@ -27,12 +27,15 @@ final class BaseSubscriptionDataProvider implements BaseSubscriptionDataProvider
         }
 
         // Some paid_recurrent upgrades (before commit 03e10c9937) moved the
-        // recurrent off the base payment onto the upgrade payment. Check for
+        // recurrent off the base payment onto the upgrade payment. Check fo
         // the recurrent directly instead of filtering by upgrade type - new
         // paid_recurrent upgrades still keep it on base, and this covers any
         // future flow that moves it elsewhere.
         $baseSubscription = $upgrade->base_subscription;
-        $basePayment = $this->paymentsRepository->subscriptionPayment($baseSubscription);
+        $basePayment = $this->paymentsRepository->subscriptionPayment(
+            subscription: $baseSubscription,
+            suppressTracing: true, // preventing infinite loop
+        );
         if ($this->recurrentPaymentsRepository->recurrent($basePayment) === null) {
             return null;
         }
