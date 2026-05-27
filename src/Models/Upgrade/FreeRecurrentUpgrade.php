@@ -136,7 +136,7 @@ class FreeRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterf
 
         $this->hermesEmitter->emit(new HermesMessage('subscription-split', $eventParams), HermesMessage::PRIORITY_DEFAULT);
 
-        $this->subsequentUpgrade();
+        $this->subsequentUpgrade($recurrentPayment->chain_id);
         return true;
     }
 

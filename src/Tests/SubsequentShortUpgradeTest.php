@@ -432,8 +432,8 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
                     ],
                 ],
                 // now - 2021-04-05
-                // basic - 5 eur / mesiac; 50 eur / rok
-                // premium - 10 eur / mesiac; 100 eur / rok
+                // basic - 5 eur / month; 50 eur / year
+                // premium - 10 eur / month; 100 eur / year
                 'subscriptionResult' => [
                     ['type' => self::SUBSCRIPTION_TYPE_BASIC, 'start' => '2021-04-04', 'end' => '2021-04-05'],
                     ['type' => self::SUBSCRIPTION_TYPE_PREMIUM, 'start' => '2021-04-05', 'end' => '2021-04-20'],
@@ -637,8 +637,8 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
                     ],
                 ],
                 // now - 2021-04-05
-                // basic - 5 eur / mesiac; 50 eur / rok
-                // premium - 10 eur / mesiac; 100 eur / rok
+                // basic - 5 eur / month; 50 eur / year
+                // premium - 10 eur / month; 100 eur / year
                 'subscriptionResult' => [
                     ['type' => self::SUBSCRIPTION_TYPE_BASIC, 'start' => '2021-03-07', 'end' => '2021-04-05'],
                     ['type' => self::SUBSCRIPTION_TYPE_PREMIUM, 'start' => '2021-04-05', 'end' => '2021-04-07'],
@@ -838,8 +838,8 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
                     ],
                 ],
                 // now - 2021-04-05
-                // basic - 5 eur / mesiac; 50 eur / rok
-                // premium - 10 eur / mesiac; 100 eur / rok
+                // basic - 5 eur / month; 50 eur / year
+                // premium - 10 eur / month; 100 eur / year
                 'subscriptionResult' => [
                     ['type' => self::SUBSCRIPTION_TYPE_BASIC, 'start' => '2021-03-20', 'end' => '2021-04-05'],
                     ['type' => self::SUBSCRIPTION_TYPE_PREMIUM, 'start' => '2021-04-05', 'end' => '2021-04-20'],
@@ -849,6 +849,51 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
                     ['type' => self::SUBSCRIPTION_TYPE_PREMIUM, 'start' => '2021-10-19 12:00:00', 'end' => '2021-11-03 23:00:00'], // daylight savings
                 ],
             ],
+            'PaidRecurrent_FollowingOfDifferentChain_ShouldUpgradeBothAndStopDifferentChain' => [
+                'upgradeType' => PaidRecurrentUpgrade::TYPE,
+                'payments' => [
+                    [
+                        'type' => self::SUBSCRIPTION_TYPE_BASIC,
+                        'start' => '2021-03-20',
+                        'end' => '2021-04-20',
+                        'gateway' => TestRecurrentGateway::GATEWAY_CODE,
+                        'upgradeable' => true,
+                        'cid' => '1111',
+                    ],
+                    [
+                        'type' => self::SUBSCRIPTION_TYPE_BASIC_LONG,
+                        'start' => '2021-04-20',
+                        'end' => '2022-04-20',
+                        'gateway' => TestRecurrentGateway::GATEWAY_CODE,
+                        'cid' => '2222',
+                        'rp_charge_at' => '2022-04-18',
+                    ],
+                    [
+                        'type' => self::SUBSCRIPTION_TYPE_BASIC,
+                        'start' => '2022-04-20',
+                        'end' => '2022-05-20',
+                        'gateway' => TestRecurrentGateway::GATEWAY_CODE,
+                        'cid' => '1111',
+                        'rp_charge_at' => '2022-05-18',
+                    ],
+                ],
+                // now - 2021-04-05
+                // basic - 5 eur / month; 50 eur / year
+                // premium - 10 eur / month; 100 eur / year
+                'subscriptionResult' => [
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC, 'start' => '2021-03-20', 'end' => '2021-04-05'],
+                    ['type' => self::SUBSCRIPTION_TYPE_PREMIUM, 'start' => '2021-04-05', 'end' => '2021-04-20'],
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2021-04-20', 'end' => '2021-04-20'],
+                    ['type' => self::SUBSCRIPTION_TYPE_PREMIUM_LONG, 'start' => '2021-04-20', 'end' => '2021-10-19 12:00:00'],
+                    ['type' => self::SUBSCRIPTION_TYPE_BASIC, 'start' => '2021-10-19 12:00:00', 'end' => '2021-10-19 12:00:00'],
+                    ['type' => self::SUBSCRIPTION_TYPE_PREMIUM, 'start' => '2021-10-19 12:00:00', 'end' => '2021-11-03 23:00:00'], // daylight savings
+                ],
+                'recurrentResult' => [
+                    ['cid' => '1111', 'type' => self::SUBSCRIPTION_TYPE_PREMIUM, 'charge_at' => '2021-11-01 23:00:00'], // keep "2 days before" end of "premium long"
+                    ['cid' => '2222', 'type' => self::SUBSCRIPTION_TYPE_BASIC, 'state' => RecurrentPaymentStateEnum::SystemStop->value],
+                ],
+            ],
+
         ];
     }
 
@@ -1038,8 +1083,8 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
                     ],
                 ],
                 // now - 2021-04-05
-                // basic - 5 eur / mesiac; 50 eur / rok
-                // premium - 10 eur / mesiac; 100 eur / rok
+                // basic - 5 eur / month; 50 eur / year
+                // premium - 10 eur / month; 100 eur / year
                 'subscriptionResult' => [
                     ['type' => self::SUBSCRIPTION_TYPE_BASIC, 'start' => '2021-03-20', 'end' => '2021-04-05'],
                     ['type' => self::SUBSCRIPTION_TYPE_PREMIUM, 'start' => '2021-04-05', 'end' => '2021-05-06'],
@@ -1062,14 +1107,14 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
 
         foreach ($payments as $payment) {
             $p = $this->createAndConfirmPayment(
-                $user,
-                $payment['type'],
-                DateTime::from($payment['start']),
-                DateTime::from($payment['end']),
-                $payment['gateway'],
-                $payment['cid'] ?? null,
-                $payment['rp_state'] ?? null,
-                $payment['rp_charge_at'] ?? null,
+                user: $user,
+                subscriptionTypeCode: $payment['type'],
+                startTime: DateTime::from($payment['start']),
+                endTime: DateTime::from($payment['end']),
+                gatewayCode: $payment['gateway'],
+                cid: $payment['cid'] ?? null,
+                rpState: $payment['rp_state'] ?? null,
+                rpChargeAt: $payment['rp_charge_at'] ?? null,
             );
 
             // set currently created subscription as upgradeable if possible
@@ -1262,18 +1307,19 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
         $payment = $this->paymentsRepository->updateStatus($payment, PaymentStatusEnum::Paid->value);
 
         if ($gateway->is_recurrent) {
-            $rp = $this->recurrentPaymentsRepository->createFromPayment($payment, $cid);
             $previousRp = $this->recurrentPaymentsRepository->getTable()
-                ->where('payment_method.external_token = ?', $rp->cid)
-                ->where('recurrent_payments.id < ?', $rp->id)
+                ->where('payment_method.external_token = ?', $cid)
                 ->order('recurrent_payments.created_at DESC')
                 ->fetch();
+
             if ($previousRp) {
                 $this->recurrentPaymentsRepository->update($previousRp, [
                     'payment_id' => $payment->id,
                     'state' => RecurrentPaymentStateEnum::Charged->value,
                 ]);
             }
+
+            $rp = $this->recurrentPaymentsRepository->createFromPayment($payment, $cid);
 
             $data = [];
             if ($rpState) {

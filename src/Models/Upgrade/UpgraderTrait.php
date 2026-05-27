@@ -108,7 +108,14 @@ trait UpgraderTrait
         return $this->followingSubscriptions;
     }
 
-    public function subsequentUpgrade()
+    /**
+     * @param string|null $recurrentPaymentChainId Identifier of recurrent payment chain we want to subsequently upgrade.
+     * If not present, all subsequent subscriptions will be upgraded. If present, only subscriptions linked to the chain
+     * will be upgraded
+     * @return void
+     * @throws NoDefaultSubscriptionTypeException
+     */
+    public function subsequentUpgrade(?string $recurrentPaymentChainId = null)
     {
         if (!$this->subsequentUpgrader) {
             return;
@@ -164,8 +171,21 @@ trait UpgraderTrait
 
         foreach ($recurrentPayments as $rpId => $diff) {
             $rp = $this->recurrentPaymentsRepository->find($rpId);
+
+            // Move next charge at according to created diff.
             $this->recurrentPaymentsRepository->update($rp, [
                 'charge_at' => (clone $rp->charge_at)->add($diff),
+            ]);
+
+            // If this recurrent payment belongs to other chain (and its subscription was ugpraded)
+            // it's safer to stop it. Otherwise, we risk unintended change of subscription type
+            // on the unrelated recurrent chain.
+            if (isset($rp->chain_id, $recurrentPaymentChainId) && ($rp->chain_id !== $recurrentPaymentChainId)) {
+                $this->recurrentPaymentsRepository->stoppedBySystem($rp->id);
+                continue;
+            }
+
+            $this->recurrentPaymentsRepository->update($rp, [
                 'next_subscription_type_id' => $this->getTargetSubscriptionType()->id,
             ]);
         }

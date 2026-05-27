@@ -222,7 +222,7 @@ class PaidRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterf
             'note' => "Paid recurrent upgrade from subscription type {$this->baseSubscription->subscription_type->name} to {$this->targetSubscriptionType->name}\n(" . time() . ')',
         ]);
 
-        $this->subsequentUpgrade();
+        $this->subsequentUpgrade($recurrentPayment->chain_id);
         return true;
     }
 
