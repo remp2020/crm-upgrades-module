@@ -26,6 +26,20 @@ admin:
         short: "Skrátenie predplatného"
         paid_extend: "Nerekurentné s platbou"
 
+    assign_upgrade_schema_form:
+        button: Priradiť upgrade schému
+        modal_title: Priradiť upgrade schému
+        upgrade_schema: Upgrade schéma
+        required: Vyberte prosím upgrade schému.
+        submit: Priradiť
+
+    unassign_upgrade_schema:
+        modal_title: Odobrať upgrade schému
+        confirm: "Upgrade schéma %schema% bude odobraná typu predplatného %subscriptionType%."
+        confirm_button: Odobrať
+        cancel_button: Zrušiť
+        success: Upgrade schéma bola odobraná typu predplatného.
+
 components:
     restore_trial_widget:
         button_label: Obnoviť skúšobné predplatné
@@ -37,10 +51,21 @@ components:
         error:
             restoration_not_allowed: Obnova skúšobného predplatného nie je povolená. Pôvodné skúšobné obdobie uplynulo alebo nebolo nájdené oprávnené predplatné.
 
+    sales_funnel_upgrade_schemas_widget:
+        header: Upgrade schémy
+        description: "Vybraná upgrade schéma sa priradí všetkým typom predplatného, ktoré ponúka tento sales funnel."
+        success: Upgrade schéma bola priradená typom predplatného tohto sales funnelu.
+        no_assigned_schemas: Žiadne priradené upgrade schémy.
+
     available_upgrades_for_subscription_type:
         header: Upgrade
         tooltip: "Upgrade je možný na nasledujúce typy predplatného. Výslednu ponuku pre používateľa ovplyvňujú nastavenia upgradu, začiatok a koniec predplatného a stav rekurentnej platby."
         message_no_available_upgrades: Tento typ predplatného nemá povolený upgrade.
+        assigned_schemas: Priradené upgrade schémy
+        message_no_assigned_schemas: Tento typ predplatného nemá priradené žiadne upgrade schémy.
+        description: "Vybraná upgrade schéma sa priradí tomuto typu predplatného."
+        success: Upgrade schéma bola priradená typu predplatného.
+        upgrade_targets: Možné ciele upgradu
 
 frontend:
     upgrade:

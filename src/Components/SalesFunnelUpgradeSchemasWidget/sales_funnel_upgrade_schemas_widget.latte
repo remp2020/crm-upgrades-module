@@ -1,0 +1,64 @@
+<style>
+    .upgrade-schemas-table td .btn-xs {
+        font-size: 12px;
+    }
+</style>
+
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="page-header">
+            {_upgrades.components.sales_funnel_upgrade_schemas_widget.header}
+
+            <a n:if="$schemasExist" href="#" data-toggle="modal" data-target="#assign-upgrade-schema-modal" class="btn btn-default pull-right">
+                <i class="fa fa-arrow-alt-circle-up"></i> {_upgrades.admin.assign_upgrade_schema_form.button}
+            </a>
+        </h2>
+
+        <table class="table table-striped table-hover upgrade-schemas-table">
+            <thead>
+            <tr>
+                <th style="width: 50%;">{_upgrades.admin.upgrades.subscription_type}</th>
+                <th>{_upgrades.admin.assign_upgrade_schema_form.upgrade_schema}</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr n:foreach="$subscriptionTypes as $subscriptionType">
+                <td>
+                    <a href="{plink :Subscriptions:SubscriptionTypesAdmin:show $subscriptionType->id}">{$subscriptionType->name}</a>
+                    <br>
+                    <code>{$subscriptionType->code}</code>
+                </td>
+                <td>
+                    {if count($assignedSchemas[$subscriptionType->id])}
+                        <div n:foreach="$assignedSchemas[$subscriptionType->id] as $schemaId => $schemaName" style="padding: 2px 0;">
+                            {$schemaName}
+                            <a href="#" data-toggle="modal" data-target="#unassign-upgrade-schema-{$subscriptionType->id}-{$schemaId}" class="btn btn-default btn-xs" style="margin-left: 8px;">
+                                <i class="fa fa-trash"></i> {_system.delete}
+                            </a>
+                        </div>
+                    {else}
+                        <small class="text-muted">{_upgrades.components.sales_funnel_upgrade_schemas_widget.no_assigned_schemas}</small>
+                    {/if}
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{if $schemasExist}
+    {include '../_assign_upgrade_schema_modal.latte',
+        name: $salesFunnel->name,
+        description: 'upgrades.components.sales_funnel_upgrade_schemas_widget.description',
+    }
+{/if}
+
+{foreach $subscriptionTypes as $subscriptionType}
+    {foreach $assignedSchemas[$subscriptionType->id] as $schemaId => $schemaName}
+        {include '../_unassign_upgrade_schema_modal.latte',
+            subscriptionType: $subscriptionType,
+            schemaId: $schemaId,
+            schemaName: $schemaName,
+        }
+    {/foreach}
+{/foreach}

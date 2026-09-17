@@ -28,8 +28,10 @@ class UpgradeSchemasRepository extends Repository
 
     final public function allForSubscriptionType(ActiveRow $subscriptionType)
     {
-        return $this->getTable()->where([
-            ':subscription_type_upgrade_schemas.subscription_type_id' => $subscriptionType->id,
-        ]);
+        return $this->getTable()
+            ->where([
+                ':subscription_type_upgrade_schemas.subscription_type_id' => $subscriptionType->id,
+            ])
+            ->where(':subscription_type_upgrade_schemas.deleted_at IS NULL');
     }
 }

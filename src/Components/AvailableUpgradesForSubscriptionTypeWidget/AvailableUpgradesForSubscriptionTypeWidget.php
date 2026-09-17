@@ -4,41 +4,82 @@ declare(strict_types=1);
 
 namespace Crm\UpgradesModule\Components\AvailableUpgradesForSubscriptionTypeWidget;
 
+use Contributte\Translation\Translator;
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
+use Crm\ApplicationModule\UI\Form;
+use Crm\SubscriptionsModule\Repositories\SubscriptionTypesRepository;
+use Crm\UpgradesModule\Forms\AssignUpgradeSchemaFormFactory;
 use Crm\UpgradesModule\Models\Upgrade\NoDefaultSubscriptionTypeException;
+use Crm\UpgradesModule\Models\Upgrade\UpgradeSchemaAssigner;
 use Crm\UpgradesModule\Models\Upgrade\UpgraderFactory;
 use Crm\UpgradesModule\Repositories\UpgradeSchemasRepository;
+use Nette\Application\Attributes\Requires;
 use Nette\Database\Table\ActiveRow;
+use UnexpectedValueException;
 
 class AvailableUpgradesForSubscriptionTypeWidget extends BaseLazyWidget
 {
-    private $templateName = 'available_upgrades_for_subscription_type_widget.latte';
+    private string $templateName = 'available_upgrades_for_subscription_type_widget.latte';
 
     public function __construct(
         LazyWidgetManager $lazyWidgetManager,
-        private UpgraderFactory $upgraderFactory,
-        private UpgradeSchemasRepository $upgradeSchemasRepository,
+        private readonly UpgraderFactory $upgraderFactory,
+        private readonly UpgradeSchemasRepository $upgradeSchemasRepository,
+        private readonly Translator $translator,
+        private readonly SubscriptionTypesRepository $subscriptionTypesRepository,
+        private readonly UpgradeSchemaAssigner $upgradeSchemaAssigner,
     ) {
         parent::__construct($lazyWidgetManager);
     }
 
-    public function header()
+    public function header(): string
     {
         return 'Available upgrades for subscription type';
     }
 
-    public function identifier()
+    public function render($subscriptionType): void
     {
-        return 'availableupgradesforsubscriptiontypewidget';
-    }
-
-    public function render($subscriptionType)
-    {
+        $this->template->subscriptionType = $subscriptionType;
+        $this->template->assignedSchemas = $this->upgradeSchemasRepository
+            ->allForSubscriptionType($subscriptionType)
+            ->order('name')
+            ->fetchPairs('id', 'name');
         $this->template->availableUpgrades = $this->getAvailableUpgradesForSubscriptionType($subscriptionType);
+        $this->template->schemasExist = (bool) $this->upgradeSchemasRepository->totalCount();
 
         $this->template->setFile(__DIR__ . '/' . $this->templateName);
         $this->template->render();
+    }
+
+    #[Requires(methods: 'POST', sameOrigin: true)]
+    public function handleUnassignSchema($subscriptionTypeId, $upgradeSchemaId): void
+    {
+        $this->upgradeSchemaAssigner->unassign((int) $subscriptionTypeId, (int) $upgradeSchemaId);
+
+        $this->getPresenter()->flashMessage(
+            $this->translator->translate('upgrades.admin.unassign_upgrade_schema.success'),
+        );
+        $this->getPresenter()->redirect('this');
+    }
+
+    public function createComponentAssignUpgradeSchemaForm(AssignUpgradeSchemaFormFactory $factory): Form
+    {
+        $subscriptionTypeId = $this->getPresenter()->getParameter('id');
+        $subscriptionType = $this->subscriptionTypesRepository->find($subscriptionTypeId);
+        if (!$subscriptionType) {
+            throw new UnexpectedValueException("Subscription type #{$subscriptionTypeId} not found.");
+        }
+
+        $form = $factory->create([$subscriptionType]);
+        $factory->onSave = function () {
+            $this->getPresenter()->flashMessage(
+                $this->translator->translate('upgrades.components.available_upgrades_for_subscription_type.success'),
+            );
+            $this->getPresenter()->redirect('this');
+        };
+
+        return $form;
     }
 
     /**
@@ -49,12 +90,8 @@ class AvailableUpgradesForSubscriptionTypeWidget extends BaseLazyWidget
     public function getAvailableUpgradesForSubscriptionType(ActiveRow $subscriptionType): array
     {
         $availableOptions = [];
-
-        $schemas = $this->upgradeSchemasRepository->allForSubscriptionType($subscriptionType);
-        if ($schemas->count()) {
-            foreach ($schemas as $schema) {
-                $availableOptions += $schema->related('upgrade_options')->fetchAll();
-            }
+        foreach ($this->upgradeSchemasRepository->allForSubscriptionType($subscriptionType) as $schema) {
+            $availableOptions += $schema->related('upgrade_options')->fetchAll();
         }
 
         $upgraders = [];

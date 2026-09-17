@@ -8,8 +8,28 @@
             <i class="fa fa-question-circle"></i>
           </button>
 
+          <a n:if="$schemasExist" href="#" data-toggle="modal" data-target="#assign-upgrade-schema-modal" class="btn btn-default pull-right">
+            <i class="fa fa-arrow-alt-circle-up"></i> {_upgrades.admin.assign_upgrade_schema_form.button}
+          </a>
         </h2>
 
+        <h3>{_upgrades.components.available_upgrades_for_subscription_type.assigned_schemas}</h3>
+        {if count($assignedSchemas)}
+            <ul class="list-group">
+                <li n:foreach="$assignedSchemas as $schemaId => $schemaName" class="list-group-item">
+                    {$schemaName}
+                    <a href="#" data-toggle="modal" data-target="#unassign-upgrade-schema-{$subscriptionType->id}-{$schemaId}" class="btn btn-default btn-xs pull-right">
+                        <i class="fa fa-trash"></i> {_system.delete}
+                    </a>
+                </li>
+            </ul>
+        {else}
+            <p class="text-muted well text-center">
+                {_upgrades.components.available_upgrades_for_subscription_type.message_no_assigned_schemas}
+            </p>
+        {/if}
+
+        <h3>{_upgrades.components.available_upgrades_for_subscription_type.upgrade_targets}</h3>
         {if count($availableUpgrades)}
             <ul class="list-group">
                 <li n:foreach="$availableUpgrades as $availableSubscriptionType" class="list-group-item">
@@ -24,3 +44,18 @@
         {/if}
     </div>
 </div>
+
+{if $schemasExist}
+    {include '../_assign_upgrade_schema_modal.latte',
+        name: $subscriptionType->name,
+        description: 'upgrades.components.available_upgrades_for_subscription_type.description',
+    }
+{/if}
+
+{foreach $assignedSchemas as $schemaId => $schemaName}
+    {include '../_unassign_upgrade_schema_modal.latte',
+        subscriptionType: $subscriptionType,
+        schemaId: $schemaId,
+        schemaName: $schemaName,
+    }
+{/foreach}

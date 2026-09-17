@@ -16,6 +16,7 @@ use Crm\UpgradesModule\Components\PaidExtendWidget\PaidExtendWidget;
 use Crm\UpgradesModule\Components\PaidRecurrentWidget\PaidRecurrentWidget;
 use Crm\UpgradesModule\Components\RestoreTrialWidget\RestoreTrialModalWidget;
 use Crm\UpgradesModule\Components\RestoreTrialWidget\RestoreTrialWidget;
+use Crm\UpgradesModule\Components\SalesFunnelUpgradeSchemasWidget\SalesFunnelUpgradeSchemasWidget;
 use Crm\UpgradesModule\Components\ShortWidget\ShortWidget;
 use Crm\UpgradesModule\Components\UserPaymentsListingBadge\UserPaymentsListingBadge;
 use Crm\UpgradesModule\DataProviders\BaseSubscriptionDataProvider;
@@ -62,6 +63,11 @@ class UpgradesModule extends CrmModule
             'subscription_types_admin.show.right',
             AvailableUpgradesForSubscriptionTypeWidget::class,
             500,
+        );
+
+        $widgetManager->registerWidget(
+            'admin.sales_funnel.show.middle',
+            SalesFunnelUpgradeSchemasWidget::class,
         );
 
         $widgetManager->registerWidget(

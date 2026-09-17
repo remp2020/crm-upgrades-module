@@ -26,6 +26,20 @@ admin:
         short: "Subscription shortening"
         paid_extend: "Non-recurrent with payment"
 
+    assign_upgrade_schema_form:
+        button: Assign upgrade schema
+        modal_title: Assign upgrade schema
+        upgrade_schema: Upgrade schema
+        required: Please select an upgrade schema.
+        submit: Assign
+
+    unassign_upgrade_schema:
+        modal_title: Unassign upgrade schema
+        confirm: "Upgrade schema %schema% will be unassigned from subscription type %subscriptionType%."
+        confirm_button: Unassign
+        cancel_button: Cancel
+        success: Upgrade schema was unassigned from the subscription type.
+
 components:
     restore_trial_widget:
         button_label: Restore trial subscription
@@ -37,10 +51,21 @@ components:
         error:
             restoration_not_allowed: Trial restoration is not allowed. The original trial period has passed or no eligible subscription found.
 
+    sales_funnel_upgrade_schemas_widget:
+        header: Upgrade schemas
+        description: "The selected upgrade schema will be assigned to all subscription types offered by this sales funnel."
+        success: Upgrade schema was assigned to the sales funnel's subscription types.
+        no_assigned_schemas: No upgrade schemas assigned.
+
     available_upgrades_for_subscription_type:
         header: Upgrades
         tooltip: "Upgrade is possible to the following subscription types. The resulting offer to the user is affected by the upgrade settings, the start and end of the subscription and the status of the recurring payment."
         message_no_available_upgrades: "No upgrade options found for this subscription type."
+        assigned_schemas: Assigned upgrade schemas
+        message_no_assigned_schemas: "No upgrade schemas are assigned to this subscription type."
+        description: "The selected upgrade schema will be assigned to this subscription type."
+        success: Upgrade schema was assigned to the subscription type.
+        upgrade_targets: Upgrade targets
 
 frontend:
     upgrade:

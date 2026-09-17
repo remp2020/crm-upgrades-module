@@ -137,6 +137,7 @@ class UpgraderFactory implements ResettableInterface
             ->where('upgrade_options.subscription_type_id IS NOT NULL')
             ->where('subscription_type.length BETWEEN ? AND ?', $targetSubscriptionTypeLengthFrom, $targetSubscriptionTypeLengthTo)
             ->where('upgrade_schema:subscription_type_upgrade_schemas.subscription_type_id = ?', $baseSubscriptionType->id)
+            ->where('upgrade_schema:subscription_type_upgrade_schemas.deleted_at IS NULL')
             ->fetchAll();
 
         $directUpgradeOption = null;
