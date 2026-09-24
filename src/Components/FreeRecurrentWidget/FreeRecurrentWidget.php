@@ -19,7 +19,7 @@ use Tracy\Debugger;
 use Tracy\ILogger;
 
 /**
- * @property FrontendPresenter $presenter
+ * @method FrontendPresenter getPresenter()
  */
 class FreeRecurrentWidget extends BaseLazyWidget
 {
@@ -108,15 +108,15 @@ class FreeRecurrentWidget extends BaseLazyWidget
         $upgraders = $this->availableUpgraders->all($this->user->getId(), $targetContentAccess, $requiredTags);
         if (!isset($upgraders[$values->upgrader_idx])) {
             Debugger::log('attempt to upgrade with invalid upgrader index', ILogger::INFO);
-            $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-            $this->presenter->redirect('error');
+            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+            $this->getPresenter()->redirect('error');
         }
 
         $upgrader = $upgraders[$values->upgrader_idx];
         if (!$upgrader instanceof FreeRecurrentUpgrade) {
             Debugger::log('attempt to use invalid upgrader in FreeRecurrentWidget: ' . get_class($upgrader), ILogger::INFO);
-            $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-            $this->presenter->redirect('error');
+            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+            $this->getPresenter()->redirect('error');
         }
 
         $result = null;
@@ -124,22 +124,22 @@ class FreeRecurrentWidget extends BaseLazyWidget
             $result = $upgrader->upgrade();
         } catch (\Exception $e) {
             Debugger::log($e->getMessage(), ILogger::EXCEPTION);
-            $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.payment_gateway_timeout'), 'error');
-            $this->presenter->redirect('error');
+            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.payment_gateway_timeout'), 'error');
+            $this->getPresenter()->redirect('error');
         }
 
         if (!$result) {
-            $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-            $this->presenter->redirect('error');
+            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+            $this->getPresenter()->redirect('error');
         }
 
-        $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.success'));
+        $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.success'));
 
         $subscriptionUpgradeRow = $upgrader->getBaseSubscription()
             ->related('subscription_upgrades', 'base_subscription_id')
             ->fetch();
 
-        $this->presenter->redirect('success', [
+        $this->getPresenter()->redirect('success', [
             'subscriptionId' => $subscriptionUpgradeRow->upgraded_subscription_id,
         ]);
     }

@@ -29,7 +29,7 @@ use Tracy\Debugger;
 use Tracy\ILogger;
 
 /**
- * @property FrontendPresenter $presenter
+ * @method FrontendPresenter getPresenter()
  */
 class PaidExtendWidget extends BaseLazyWidget
 {
@@ -155,15 +155,15 @@ class PaidExtendWidget extends BaseLazyWidget
         $upgraders = $this->availableUpgraders->all($this->user->getId(), $targetContentAccess, $requiredTags);
         if (!isset($upgraders[$values->upgrader_idx])) {
             Debugger::log('attempt to upgrade with invalid upgrader index', ILogger::INFO);
-            $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-            $this->presenter->redirect('error');
+            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+            $this->getPresenter()->redirect('error');
         }
 
         $upgrader = $upgraders[$values->upgrader_idx];
         if (!$upgrader instanceof PaidExtendUpgrade) {
             Debugger::log('attempt to use invalid upgrader in PaidExtendWidget: ' . get_class($upgrader), ILogger::INFO);
-            $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-            $this->presenter->redirect('error');
+            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+            $this->getPresenter()->redirect('error');
         }
 
         try {
@@ -174,8 +174,8 @@ class PaidExtendWidget extends BaseLazyWidget
             );
         } catch (LockAcquireException $e) {
             Debugger::log($e->getMessage(), ILogger::EXCEPTION);
-            $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-            $this->presenter->redirect('error');
+            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+            $this->getPresenter()->redirect('error');
         }
 
         $mutex->synchronized(function () use ($upgrader, $values) {
@@ -188,8 +188,8 @@ class PaidExtendWidget extends BaseLazyWidget
                     ->upgrade();
             } catch (\Exception $e) {
                 Debugger::log($e->getMessage(), ILogger::EXCEPTION);
-                $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.payment_gateway_timeout'), 'error');
-                $this->presenter->redirect('error');
+                $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.payment_gateway_timeout'), 'error');
+                $this->getPresenter()->redirect('error');
             }
 
             if ($result) {
@@ -203,16 +203,16 @@ class PaidExtendWidget extends BaseLazyWidget
                         } else {
                             throw new CannotProcessPayment("Missing redirect url for upgrade payment [{$result->id}].");
                         }
-                        $this->presenter->redirectUrl($redirectUrl);
+                        $this->getPresenter()->redirectUrl($redirectUrl);
                     }
                 } catch (CannotProcessPayment $err) {
-                    $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'));
-                    $this->presenter->redirect('error');
+                    $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'));
+                    $this->getPresenter()->redirect('error');
                 }
             }
 
-            $this->presenter->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-            $this->presenter->redirect('error');
+            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+            $this->getPresenter()->redirect('error');
         });
     }
 }
