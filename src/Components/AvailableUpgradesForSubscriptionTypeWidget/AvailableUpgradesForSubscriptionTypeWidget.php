@@ -10,12 +10,14 @@ use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
 use Crm\ApplicationModule\UI\Form;
 use Crm\SubscriptionsModule\Repositories\SubscriptionTypesRepository;
 use Crm\UpgradesModule\Forms\AssignUpgradeSchemaFormFactory;
+use Crm\UpgradesModule\Models\Upgrade\AvailableUpgraders;
 use Crm\UpgradesModule\Models\Upgrade\NoDefaultSubscriptionTypeException;
 use Crm\UpgradesModule\Models\Upgrade\UpgradeSchemaAssigner;
 use Crm\UpgradesModule\Models\Upgrade\UpgraderFactory;
 use Crm\UpgradesModule\Repositories\UpgradeSchemasRepository;
 use Nette\Application\Attributes\Requires;
 use Nette\Database\Table\ActiveRow;
+use Nette\Utils\Json;
 use UnexpectedValueException;
 
 class AvailableUpgradesForSubscriptionTypeWidget extends BaseLazyWidget
@@ -29,6 +31,7 @@ class AvailableUpgradesForSubscriptionTypeWidget extends BaseLazyWidget
         private readonly Translator $translator,
         private readonly SubscriptionTypesRepository $subscriptionTypesRepository,
         private readonly UpgradeSchemaAssigner $upgradeSchemaAssigner,
+        private readonly AvailableUpgraders $availableUpgraders,
     ) {
         parent::__construct($lazyWidgetManager);
     }
@@ -89,13 +92,16 @@ class AvailableUpgradesForSubscriptionTypeWidget extends BaseLazyWidget
      */
     public function getAvailableUpgradesForSubscriptionType(ActiveRow $subscriptionType): array
     {
-        $availableOptions = [];
-        foreach ($this->upgradeSchemasRepository->allForSubscriptionType($subscriptionType) as $schema) {
-            $availableOptions += $schema->related('upgrade_options')->fetchAll();
-        }
+        $availableOptions = $this->availableUpgraders->getAvailableUpgradeOptions($subscriptionType);
 
         $upgraders = [];
         foreach ($availableOptions as $option) {
+            $config = Json::decode($option->config, forceArrays: true);
+            if ($config['require_tags'] ?? []) {
+                // These are conditional offers (not generally available). Listing them here would be confusing.
+                continue;
+            }
+
             $upgrader = null;
             try {
                 $upgrader = $this->upgraderFactory->fromUpgradeOption($option, $subscriptionType);

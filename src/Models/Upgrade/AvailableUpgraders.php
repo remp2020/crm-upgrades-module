@@ -8,6 +8,7 @@ use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\SubscriptionsModule\Repositories\ContentAccessRepository;
 use Crm\UpgradesModule\Repositories\UpgradeSchemasRepository;
 use Crm\UsersModule\Repositories\UserActionsLogRepository;
+use Nette\Database\Table\ActiveRow;
 use Nette\Utils\Json;
 use Nette\Utils\JsonException;
 
@@ -132,30 +133,12 @@ class AvailableUpgraders
         $availableOptions = [];
         foreach ($candidates as $candidate) {
             $baseSubscriptionType = $candidate['subscriptionToUpgrade']->subscription_type;
-            $schemas = $this->upgradeSchemasRepository->allForSubscriptionType($baseSubscriptionType);
 
-            foreach ($schemas as $schema) {
-                $schemaOptions = $schema->related('upgrade_options');
+            $availableOptions = $this->getAvailableUpgradeOptions(
+                baseSubscriptionType: $baseSubscriptionType,
+                skipTargetSubscriptionTypeLengthVerification: $skipTargetSubscriptionTypeLengthVerification,
+            );
 
-                if (!$skipTargetSubscriptionTypeLengthVerification) {
-                    // Allow some headroom for slightly different subscription type lengths when upgrading. This exists
-                    // to allow direct (!) subscription type upgrades from 31->28 days, or from 364->365 days.
-                    //
-                    // Some limitation still needs to exist, otherwise upgrade schema could unintentionally display
-                    // users upgrade from 31 days to 365 days (skipping the intended upgrade 31->31) just because
-                    // it would have better profitability score.
-                    $targetSubscriptionTypeLengthFrom = (int) $baseSubscriptionType->length * 0.85;
-                    $targetSubscriptionTypeLengthTo = (int) $baseSubscriptionType->length * 1.15;
-
-                    $schemaOptions->where(
-                        'subscription_type_id IS NULL OR subscription_type.length BETWEEN ? AND ?',
-                        $targetSubscriptionTypeLengthFrom,
-                        $targetSubscriptionTypeLengthTo,
-                    );
-                }
-
-                $availableOptions += $schemaOptions->fetchAll();
-            }
             if (count($availableOptions)) {
                 $basePayment = $candidate['basePayment'];
                 $subscriptionToUpgrade = $candidate['subscriptionToUpgrade'];
@@ -261,6 +244,39 @@ class AvailableUpgraders
             return $profitabilities[$a] < $profitabilities[$b] ? 1 : -1;
         });
         return array_values($upgraders);
+    }
+
+    public function getAvailableUpgradeOptions(
+        ActiveRow $baseSubscriptionType,
+        bool $skipTargetSubscriptionTypeLengthVerification = false,
+    ) {
+        $schemas = $this->upgradeSchemasRepository->allForSubscriptionType($baseSubscriptionType);
+
+        $availableOptions = [];
+        foreach ($schemas as $schema) {
+            $schemaOptions = $schema->related('upgrade_options');
+
+            if (!$skipTargetSubscriptionTypeLengthVerification) {
+                // Allow some headroom for slightly different subscription type lengths when upgrading. This exists
+                // to allow direct (!) subscription type upgrades from 31->28 days, or from 364->365 days.
+                //
+                // Some limitation still needs to exist, otherwise upgrade schema could unintentionally display
+                // users upgrade from 31 days to 365 days (skipping the intended upgrade 31->31) just because
+                // it would have better profitability score.
+                $targetSubscriptionTypeLengthFrom = (int)$baseSubscriptionType->length * 0.85;
+                $targetSubscriptionTypeLengthTo = (int)$baseSubscriptionType->length * 1.15;
+
+                $schemaOptions->where(
+                    'subscription_type_id IS NULL OR subscription_type.length BETWEEN ? AND ?',
+                    $targetSubscriptionTypeLengthFrom,
+                    $targetSubscriptionTypeLengthTo,
+                );
+            }
+
+            $availableOptions += $schemaOptions->fetchAll();
+        }
+
+        return $availableOptions;
     }
 
     public function getError()
