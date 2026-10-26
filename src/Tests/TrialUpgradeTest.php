@@ -821,6 +821,56 @@ class TrialUpgradeTest extends DatabaseTestCase
         }
     }
 
+    public function testTrialFinalizeAlreadyUpgradedDuringTrialShouldNotUpgradeAgain()
+    {
+        $user = $this->initUpgradedState([
+            ['type' => self::SUBSCRIPTION_TYPE_BASIC_LONG, 'start' => '2021-02-04', 'end' => '2022-02-04'],
+            // user manually bought premium during the trial period
+            ['type' => self::SUBSCRIPTION_TYPE_PREMIUM_LONG, 'start' => '2021-05-01', 'end' => '2022-05-01', 'mode' => 'after_trial'],
+        ]);
+
+        $trialSubscription = $this->subscriptionsRepository->getTable()
+            ->where('user_id = ?', $user->id)
+            ->where('subscription_type.code = ?', self::SUBSCRIPTION_TYPE_PREMIUM_TRIAL)
+            ->fetch();
+
+        // move forward in time to the point where trial subscription ends to trigger finalization
+        $this->setNow($trialSubscription->end_time);
+
+        // this happens within subscriptions:change_status, should trigger Crm\SubscriptionsModule\Events\SubscriptionEndsEvent
+        $this->subscriptionsRepository->refreshInternalStatus($trialSubscription);
+
+        $subscriptions = array_values($this->subscriptionsRepository->getTable()
+            ->where('user_id = ?', $user->id)
+            ->order('id ASC')
+            ->fetchAll());
+
+        // no subscription was split or shortened by the upgrader
+        $this->assertCount(3, $subscriptions);
+        $this->assertEquals(self::SUBSCRIPTION_TYPE_BASIC_LONG, $subscriptions[0]->subscription_type->code);
+        $this->assertEquals(DateTime::from('2022-02-04'), $subscriptions[0]->end_time);
+        $this->assertEquals(self::SUBSCRIPTION_TYPE_PREMIUM_TRIAL, $subscriptions[1]->subscription_type->code);
+        $this->assertEquals(self::SUBSCRIPTION_TYPE_PREMIUM_LONG, $subscriptions[2]->subscription_type->code);
+        $this->assertEquals(DateTime::from('2022-05-01'), $subscriptions[2]->end_time);
+
+        /** @var SubscriptionUpgradesRepository $subscriptionUpgradesRepository */
+        $subscriptionUpgradesRepository = $this->getRepository(SubscriptionUpgradesRepository::class);
+        $this->assertEquals(0, $subscriptionUpgradesRepository->getTable()->count('*'));
+
+        $this->assertTrue($this->subscriptionMetaRepository->exists(
+            $trialSubscription,
+            TrialUpgrade::SUBSCRIPTION_META_TRIAL_EARLY_CONVERTED,
+        ));
+        $this->assertFalse($this->subscriptionMetaRepository->exists(
+            $trialSubscription,
+            TrialUpgrade::SUBSCRIPTION_META_TRIAL_FINALIZED,
+        ));
+        $this->assertFalse($this->subscriptionMetaRepository->exists(
+            $trialSubscription,
+            TrialUpgrade::SUBSCRIPTION_META_TRIAL_FINALIZED_SUBSCRIPTION_UPGRADE_ID,
+        ));
+    }
+
     private function getUser($email): ActiveRow
     {
         $user = $this->userManager->loadUserByEmail($email);
@@ -926,7 +976,7 @@ class TrialUpgradeTest extends DatabaseTestCase
         $user = $this->getUser('user@example.com');
 
         foreach ($payments as $paymentDef) {
-            if ($paymentDef['mode'] ?? null === 'after_trial') {
+            if (($paymentDef['mode'] ?? null) === 'after_trial') {
                 continue;
             }
             $this->createPaymentFromDefinition($user, $paymentDef);
