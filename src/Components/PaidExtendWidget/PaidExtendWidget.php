@@ -166,53 +166,54 @@ class PaidExtendWidget extends BaseLazyWidget
             $this->getPresenter()->redirect('error');
         }
 
+        $result = null;
         try {
             $mutex = new RedisMutex(
-                $this->redis(),
-                'paid_extend_upgrade_subscription_' . $upgrader->getBaseSubscription()?->id,
-                2,
+                client: $this->redis(),
+                name: 'paid_extend_upgrade_subscription_' . $upgrader->getBaseSubscription()?->id,
+                acquireTimeout: 2,
+                expireTimeout: 30,
             );
+            $result = $mutex->synchronized(function () use ($upgrader, $values) {
+                $gateway = $this->paymentGatewaysRepository->find($values->payment_gateway_id);
+
+                try {
+                    return $upgrader
+                        ->setGateway($gateway)
+                        ->upgrade();
+                } catch (\Exception $e) {
+                    Debugger::log($e->getMessage(), ILogger::EXCEPTION);
+                    $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.payment_gateway_timeout'), 'error');
+                    $this->getPresenter()->redirect('error');
+                }
+            });
         } catch (LockAcquireException $e) {
-            Debugger::log($e->getMessage(), ILogger::EXCEPTION);
+            Debugger::log($e, ILogger::EXCEPTION);
             $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
             $this->getPresenter()->redirect('error');
         }
 
-        $mutex->synchronized(function () use ($upgrader, $values) {
-            $gateway = $this->paymentGatewaysRepository->find($values->payment_gateway_id);
-
-            $result = null;
+        // The gateway hand-off ends with exit, which skips finally blocks; it has to run after the lock is released.
+        if ($result) {
             try {
-                $result = $upgrader
-                    ->setGateway($gateway)
-                    ->upgrade();
-            } catch (\Exception $e) {
-                Debugger::log($e->getMessage(), ILogger::EXCEPTION);
-                $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.payment_gateway_timeout'), 'error');
+                $url = $this->paymentProcessor->begin($result);
+                if ($url) {
+                    if (is_string($url)) { // backward compatibility
+                        $redirectUrl = $url;
+                    } elseif ($url instanceof ProcessResponse && $url->getType() === 'url') {
+                        $redirectUrl = $url->getData();
+                    } else {
+                        throw new CannotProcessPayment("Missing redirect url for upgrade payment [{$result->id}].");
+                    }
+                    $this->getPresenter()->redirectUrl($redirectUrl);
+                }
+            } catch (CannotProcessPayment $err) {
+                $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'));
                 $this->getPresenter()->redirect('error');
             }
+        }
 
-            if ($result) {
-                try {
-                    $url = $this->paymentProcessor->begin($result);
-                    if ($url) {
-                        if (is_string($url)) { // backward compatibility
-                            $redirectUrl = $url;
-                        } elseif ($url instanceof ProcessResponse && $url->getType() === 'url') {
-                            $redirectUrl = $url->getData();
-                        } else {
-                            throw new CannotProcessPayment("Missing redirect url for upgrade payment [{$result->id}].");
-                        }
-                        $this->getPresenter()->redirectUrl($redirectUrl);
-                    }
-                } catch (CannotProcessPayment $err) {
-                    $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'));
-                    $this->getPresenter()->redirect('error');
-                }
-            }
-
-            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-            $this->getPresenter()->redirect('error');
-        });
+        $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+        $this->getPresenter()->redirect('error');
     }
 }

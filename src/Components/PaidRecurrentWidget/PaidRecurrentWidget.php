@@ -129,40 +129,40 @@ class PaidRecurrentWidget extends BaseLazyWidget
 
         try {
             $mutex = new RedisMutex(
-                $this->redis(),
-                'paid_recurrent_upgrade_subscription_' . $upgrader->getBaseSubscription()?->id,
-                2,
+                client: $this->redis(),
+                name: 'paid_recurrent_upgrade_subscription_' . $upgrader->getBaseSubscription()?->id,
+                acquireTimeout: 2,
+                expireTimeout: 30,
             );
+            $mutex->synchronized(function () use ($upgrader) {
+                $result = null;
+                try {
+                    $result = $upgrader->upgrade();
+                } catch (\Exception $e) {
+                    Debugger::log($e->getMessage(), ILogger::EXCEPTION);
+                    $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.payment_gateway_timeout'), 'error');
+                    $this->getPresenter()->redirect('error');
+                }
+
+                if (!$result) {
+                    $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
+                    $this->getPresenter()->redirect('error');
+                }
+
+                $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.success'));
+
+                $subscriptionUpgradeRow = $upgrader->getBaseSubscription()
+                    ->related('subscription_upgrades', 'base_subscription_id')
+                    ->fetch();
+
+                $this->getPresenter()->redirect('success', [
+                    'subscriptionId' => $subscriptionUpgradeRow->upgraded_subscription_id,
+                ]);
+            });
         } catch (LockAcquireException $e) {
-            Debugger::log($e->getMessage(), ILogger::EXCEPTION);
+            Debugger::log($e, ILogger::EXCEPTION);
             $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
             $this->getPresenter()->redirect('error');
         }
-
-        $mutex->synchronized(function () use ($upgrader) {
-            $result = null;
-            try {
-                $result = $upgrader->upgrade();
-            } catch (\Exception $e) {
-                Debugger::log($e->getMessage(), ILogger::EXCEPTION);
-                $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.payment_gateway_timeout'), 'error');
-                $this->getPresenter()->redirect('error');
-            }
-
-            if (!$result) {
-                $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.error.message'), 'error');
-                $this->getPresenter()->redirect('error');
-            }
-
-            $this->getPresenter()->flashMessage($this->translator->translate('upgrades.frontend.upgrade.success'));
-
-            $subscriptionUpgradeRow = $upgrader->getBaseSubscription()
-                ->related('subscription_upgrades', 'base_subscription_id')
-                ->fetch();
-
-            $this->getPresenter()->redirect('success', [
-                'subscriptionId' => $subscriptionUpgradeRow->upgraded_subscription_id,
-            ]);
-        });
     }
 }
