@@ -6,7 +6,7 @@
 {block #content}
 
 <div class="container upgrade">
-    {control snippet 'upgrade-header'}
+    {control snippet, 'upgrade-header'}
 
     <div class="col-md-12">
         {if in_array($error, [\Crm\UpgradesModule\Models\Upgrade\AvailableUpgraders::ERROR_NOT_LOGGED_IN, \Crm\UpgradesModule\Models\Upgrade\AvailableUpgraders::ERROR_NO_SUBSCRIPTION])}

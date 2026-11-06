@@ -114,10 +114,10 @@
 </style>
 
 <div class="container upgrade">
-    {control snippet 'upgrade-header'}
+    {control snippet, 'upgrade-header'}
 
     <div class="row buttons">
-        {control simpleWidget 'frontend.upgrades.subscription', [upgrader => $upgrader, upgrader_idx => $upgraderId, content_access => $contentAccess]}
+        {control simpleWidget, 'frontend.upgrades.subscription', [upgrader => $upgrader, upgrader_idx => $upgraderId, content_access => $contentAccess]}
     </div>
 
     <div class="col-md-12 text-center">
