@@ -4,6 +4,7 @@ namespace Crm\UpgradesModule;
 
 use Crm\ApplicationModule\CrmModule;
 use Crm\ApplicationModule\Models\DataProvider\DataProviderManager;
+use Crm\ApplicationModule\Models\Event\EventsStorage;
 use Crm\ApplicationModule\Models\Event\LazyEventEmitter;
 use Crm\ApplicationModule\Models\Menu\MenuContainerInterface;
 use Crm\ApplicationModule\Models\Menu\MenuItem;
@@ -22,6 +23,8 @@ use Crm\UpgradesModule\Components\UserPaymentsListingBadge\UserPaymentsListingBa
 use Crm\UpgradesModule\DataProviders\BaseSubscriptionDataProvider;
 use Crm\UpgradesModule\Events\PaymentStatusChangeHandler;
 use Crm\UpgradesModule\Events\PreNotificationEventHandler;
+use Crm\UpgradesModule\Events\SubscriptionUpgradedEvent;
+use Crm\UpgradesModule\Events\SubscriptionUpgradedEventHandler;
 use Crm\UpgradesModule\Events\TrialSubscriptionEndsEventHandler;
 use Crm\UsersModule\Events\PreNotificationEvent;
 
@@ -99,6 +102,16 @@ class UpgradesModule extends CrmModule
             PreNotificationEvent::class,
             PreNotificationEventHandler::class,
         );
+
+        $emitter->addListener(
+            SubscriptionUpgradedEvent::class,
+            SubscriptionUpgradedEventHandler::class,
+        );
+    }
+
+    public function registerEvents(EventsStorage $eventsStorage)
+    {
+        $eventsStorage->register('subscription_upgraded', SubscriptionUpgradedEvent::class, true);
     }
 
     public function registerDataProviders(DataProviderManager $dataProviderManager)

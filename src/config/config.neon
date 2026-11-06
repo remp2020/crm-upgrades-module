@@ -28,6 +28,7 @@ services:
 	- Crm\UpgradesModule\Events\TrialSubscriptionEndsEventHandler
 	- Crm\UpgradesModule\DataProviders\BaseSubscriptionDataProvider
 	- Crm\UpgradesModule\Events\PreNotificationEventHandler
+	- Crm\UpgradesModule\Events\SubscriptionUpgradedEventHandler
 	- Crm\UpgradesModule\Forms\AssignUpgradeSchemaFormFactory
 
 	paidExtendWidget:
