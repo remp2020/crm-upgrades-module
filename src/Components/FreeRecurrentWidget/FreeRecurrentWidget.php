@@ -5,6 +5,7 @@ namespace Crm\UpgradesModule\Components\FreeRecurrentWidget;
 use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
+use Crm\ApplicationModule\Models\Widget\PublicWidget;
 use Crm\ApplicationModule\Presenters\FrontendPresenter;
 use Crm\ApplicationModule\UI\Form;
 use Crm\PaymentsModule\Models\RecurrentPaymentsResolver;
@@ -21,6 +22,7 @@ use Tracy\ILogger;
 /**
  * @method FrontendPresenter getPresenter()
  */
+#[PublicWidget]
 class FreeRecurrentWidget extends BaseLazyWidget
 {
     private $applicationConfig;

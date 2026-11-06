@@ -5,6 +5,7 @@ namespace Crm\UpgradesModule\Components\ShortWidget;
 use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
+use Crm\ApplicationModule\Models\Widget\PublicWidget;
 use Crm\ApplicationModule\Presenters\FrontendPresenter;
 use Crm\ApplicationModule\UI\Form;
 use Crm\UpgradesModule\Models\Upgrade\AvailableUpgraders;
@@ -20,6 +21,7 @@ use Tracy\ILogger;
 /**
  * @method FrontendPresenter getPresenter()
  */
+#[PublicWidget]
 class ShortWidget extends BaseLazyWidget
 {
     private $upgraderFactory;

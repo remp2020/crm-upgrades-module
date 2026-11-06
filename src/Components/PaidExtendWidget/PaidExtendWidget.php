@@ -7,6 +7,7 @@ use Crm\ApplicationModule\Models\Redis\RedisClientFactory;
 use Crm\ApplicationModule\Models\Redis\RedisClientTrait;
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
+use Crm\ApplicationModule\Models\Widget\PublicWidget;
 use Crm\ApplicationModule\Presenters\FrontendPresenter;
 use Crm\ApplicationModule\UI\Form;
 use Crm\PaymentsModule\Models\CannotProcessPayment;
@@ -31,6 +32,7 @@ use Tracy\ILogger;
 /**
  * @method FrontendPresenter getPresenter()
  */
+#[PublicWidget]
 class PaidExtendWidget extends BaseLazyWidget
 {
     use RedisClientTrait;
