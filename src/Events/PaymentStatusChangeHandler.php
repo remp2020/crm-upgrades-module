@@ -14,6 +14,7 @@ use Crm\SubscriptionsModule\Repositories\SubscriptionsRepository;
 use Crm\UpgradesModule\Models\Upgrade\PaidExtendUpgrade;
 use Crm\UpgradesModule\Models\Upgrade\PaidRecurrentUpgrade;
 use Crm\UpgradesModule\Models\Upgrade\SubsequentUpgradeInterface;
+use Crm\UpgradesModule\Models\Upgrade\SubsequentUpgradeSubscriptions;
 use Crm\UpgradesModule\Models\Upgrade\UpgraderFactory;
 use Crm\UpgradesModule\Models\Upgrade\UpgraderInterface;
 use Crm\UpgradesModule\Repositories\SubscriptionUpgradesRepository;
@@ -36,6 +37,7 @@ class PaymentStatusChangeHandler extends AbstractListener
         private PaymentMetaRepository $paymentMetaRepository,
         private UpgraderFactory $upgraderFactory,
         private RecurrentPaymentsRepository $recurrentPaymentsRepository,
+        private SubsequentUpgradeSubscriptions $subsequentUpgradeSubscriptions,
     ) {
     }
 
@@ -104,7 +106,8 @@ class PaymentStatusChangeHandler extends AbstractListener
         $changeTime = $this->getNow();
 
         // check if the subscription we upgrade has any following subscriptions; we might alter them here too
-        $followingSubscriptions = $this->paymentsRepository->followingSubscriptions($upgradedSubscription);
+        $followingSubscriptions = $this->subsequentUpgradeSubscriptions
+            ->getFollowingSubscriptions($upgradedSubscription);
         $newSubscriptionEndTime = null;
 
         if ($payment->upgrade_type === PaidRecurrentUpgrade::TYPE) {

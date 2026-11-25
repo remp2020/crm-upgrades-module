@@ -6,12 +6,14 @@ use Crm\ApplicationModule\Models\DataProvider\DataProviderManager;
 use Crm\PaymentsModule\Models\RecurrentPayment\RecurrentPaymentStateEnum;
 use Crm\UpgradesModule\DataProviders\TrackerDataProviderInterface;
 use Crm\UpgradesModule\Repositories\SubscriptionUpgradesRepository;
-use Crm\UpgradesModule\UpgradesModule;
 use Nette\Database\Table\ActiveRow;
+use Tracy\Debugger;
+use Tracy\ILogger;
 
 /**
  * @property DataProviderManager $dataProviderManager
  * @property SubscriptionUpgradesRepository $subscriptionUpgradesRepository
+ * @property SubsequentUpgradeSubscriptions $subsequentUpgradeSubscriptions
  */
 trait UpgraderTrait
 {
@@ -34,13 +36,10 @@ trait UpgraderTrait
     {
         $this->baseSubscription = $baseSubscription;
 
-        // get chain of following subscriptions; include those possibly already upgraded
-        $fs = $this->paymentsRepository->followingSubscriptions($baseSubscription);
+        $fs = $this->subsequentUpgradeSubscriptions->getFollowingSubscriptions($baseSubscription);
 
         foreach ($fs as $followingSubscription) {
-            if ($followingSubscription->type !== UpgradesModule::SUBSCRIPTION_TYPE_UPGRADE // ignore already upgraded
-                && $followingSubscription->subscription_type_id !== $this->targetSubscriptionType->id // ignore those with upgraded subscription type
-            ) {
+            if ($followingSubscription->subscription_type_id !== $this->targetSubscriptionType->id) {
                 $this->followingSubscriptions[] = $followingSubscription;
             }
         }
@@ -131,10 +130,32 @@ trait UpgraderTrait
             $originalEndTime = clone $subscription->end_time;
 
             $payment = $this->paymentsRepository->subscriptionPayment($subscription);
-            $targetSubscriptionType = $this->upgraderFactory->resolveTargetSubscriptionType(
-                baseSubscriptionType: $subscription->subscription_type,
-                config: $this->config,
-            );
+            if (!$payment) {
+                // Subscription created by previous upgrade (split) doesn't have its own payment;
+                // use payment of the original (pre-upgrade) subscription.
+                $originalSubscription = $this->loadOriginalUpgradedSubscriptionFromSubscription($subscription);
+                if ($originalSubscription) {
+                    $payment = $this->paymentsRepository->subscriptionPayment($originalSubscription);
+                }
+            }
+            if (!$payment) {
+                continue;
+            }
+
+            try {
+                $targetSubscriptionType = $this->upgraderFactory->resolveTargetSubscriptionType(
+                    baseSubscriptionType: $subscription->subscription_type,
+                    config: $this->config,
+                );
+            } catch (NoDefaultSubscriptionTypeException $e) {
+                // don't break the whole upgrade (and processing of upgrade payment) because of one following
+                // subscription; keep the subscription as-is
+                Debugger::log(
+                    "Unable to upgrade following subscription #{$subscription->id}: " . $e->getMessage(),
+                    ILogger::WARNING,
+                );
+                continue;
+            }
 
             if (!$targetSubscriptionType) {
                 // wouldn't be an upgrade, keep the subscription as-is

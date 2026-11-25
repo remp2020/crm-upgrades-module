@@ -57,6 +57,7 @@ class PaidRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterf
         private UpgraderFactory $upgraderFactory,
         private OneStopShop $oneStopShop,
         private SubscriptionUpgradesRepository $subscriptionUpgradesRepository,
+        private SubsequentUpgradeSubscriptions $subsequentUpgradeSubscriptions,
         private RecurrentPaymentsResolver $recurrentPaymentsResolver,
     ) {
     }

@@ -47,6 +47,7 @@ class PaidExtendUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
         private OneStopShop $oneStopShop,
         private CountriesRepository $countriesRepository,
         private SubscriptionUpgradesRepository $subscriptionUpgradesRepository,
+        private SubsequentUpgradeSubscriptions $subsequentUpgradeSubscriptions,
     ) {
     }
 

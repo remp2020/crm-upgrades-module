@@ -28,6 +28,7 @@ class FreeRecurrentUpgrade implements UpgraderInterface, SubsequentUpgradeInterf
         private PaymentsRepository $paymentsRepository,
         private SubscriptionsRepository $subscriptionsRepository,
         private SubscriptionUpgradesRepository $subscriptionUpgradesRepository,
+        private SubsequentUpgradeSubscriptions $subsequentUpgradeSubscriptions,
         private Emitter $emitter,
         private \Tomaj\Hermes\Emitter $hermesEmitter,
         private DataProviderManager $dataProviderManager,

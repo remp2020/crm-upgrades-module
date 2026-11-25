@@ -65,9 +65,12 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
     private const SUBSCRIPTION_TYPE_PREMIUM = 'st_premium';
     private const SUBSCRIPTION_TYPE_PREMIUM_DISCOUNT = 'st_premium_discount';
     private const SUBSCRIPTION_TYPE_PREMIUM_LONG = 'st_premium_long';
+    private const SUBSCRIPTION_TYPE_PLUS = 'st_plus';
+    private const SUBSCRIPTION_TYPE_BASIC_PLUS = 'st_basic_plus';
 
     private const CONTENT_ACCESS_BASIC = 'basic';
     private const CONTENT_ACCESS_PREMIUM = 'premium';
+    private const CONTENT_ACCESS_PLUS = 'plus';
 
     private bool $initialized = false;
 
@@ -1180,6 +1183,139 @@ class SubsequentShortUpgradeTest extends DatabaseTestCase
                 $this->assertEquals($expectedRecurrent['custom_amount'], $paymentData->customChargeAmount);
             }
         }
+    }
+
+    /**
+     * Second paid extend upgrade has to upgrade (and move) also following subscriptions created by the first upgrade
+     * (split subscriptions without payment) and subscriptions following them.
+     */
+    public function testSecondPaidExtendUpgradeUpgradesWholeChain()
+    {
+        $this->getSubscriptionType(self::SUBSCRIPTION_TYPE_PLUS, [self::CONTENT_ACCESS_PLUS], 31, 20);
+        $this->getSubscriptionType(self::SUBSCRIPTION_TYPE_BASIC_PLUS, [self::CONTENT_ACCESS_BASIC, self::CONTENT_ACCESS_PLUS], 31, 25);
+        $premium =$this->subscriptionTypesRepository->findByCode(self::SUBSCRIPTION_TYPE_PREMIUM);
+        $this->configureUpgradeOption(
+            schema: 'plus',
+            baseSubscriptionType: $premium,
+            requireContent: [self::CONTENT_ACCESS_PLUS],
+            omitContent: [self::CONTENT_ACCESS_PREMIUM],
+        );
+
+        $user = $this->getUser('user@example.com');
+
+        // basic subscription + following basic subscription
+        $firstPayment = $this->createAndConfirmPayment(
+            user: $user,
+            subscriptionTypeCode: self::SUBSCRIPTION_TYPE_BASIC,
+            startTime: DateTime::from('2021-03-20'),
+            endTime: DateTime::from('2021-04-20'),
+            gatewayCode: self::GATEWAY_NON_RECURRENT,
+            cid: null,
+            rpState: null,
+            rpChargeAt: null,
+        );
+        $this->createAndConfirmPayment(
+            user: $user,
+            subscriptionTypeCode: self::SUBSCRIPTION_TYPE_BASIC,
+            startTime: DateTime::from('2021-04-20'),
+            endTime: DateTime::from('2021-05-21'),
+            gatewayCode: self::GATEWAY_NON_RECURRENT,
+            cid: null,
+            rpState: null,
+            rpChargeAt: null,
+        );
+
+        // FIRST UPGRADE (2021-04-05): basic -> premium
+        $firstUpgradePayment = $this->paidExtendUpgrade($user, $firstPayment->subscription);
+        $firstUpgradedSubscription = $this->paymentsRepository->find($firstUpgradePayment->id)->subscription;
+        $this->assertEquals(self::SUBSCRIPTION_TYPE_PREMIUM, $firstUpgradedSubscription->subscription_type->code);
+
+        // premium subscription created by split of following basic subscription (it has no payment)
+        $splitSubscription = $this->subscriptionsRepository->getTable()
+            ->where('user_id', $user->id)
+            ->where('subscription_type.code', self::SUBSCRIPTION_TYPE_PREMIUM)
+            ->where('start_time', $firstUpgradedSubscription->end_time)
+            ->where('start_time != end_time')
+            ->fetch();
+        $this->assertNotNull($splitSubscription);
+        $this->assertNull($this->paymentsRepository->subscriptionPayment($splitSubscription));
+
+        // user buys another premium subscription following the split one
+        $this->createAndConfirmPayment(
+            user: $user,
+            subscriptionTypeCode: self::SUBSCRIPTION_TYPE_PREMIUM,
+            startTime: $splitSubscription->end_time,
+            endTime: (clone $splitSubscription->end_time)->modify('+31 days'),
+            gatewayCode: self::GATEWAY_NON_RECURRENT,
+            cid: null,
+            rpState: null,
+            rpChargeAt: null,
+        );
+
+        // SECOND UPGRADE (2021-04-10): premium -> plus
+        $secondUpgradeTime = DateTime::from('2021-04-10');
+        $this->setNowEverywhere($secondUpgradeTime);
+        $this->paidExtendUpgrade($user, $firstUpgradedSubscription);
+
+        // all non-zero subscriptions from the second upgrade on are "plus" and follow each other without gap/overlap
+        $futureSubscriptions = $this->subscriptionsRepository->getTable()
+            ->where('user_id', $user->id)
+            ->where('start_time >= ?', $secondUpgradeTime)
+            ->where('start_time != end_time')
+            ->order('start_time')
+            ->fetchAll();
+
+        $this->assertCount(3, $futureSubscriptions); // upgraded current + 2 upgraded following
+
+        $expectedStart = $secondUpgradeTime;
+        foreach ($futureSubscriptions as $subscription) {
+            $this->assertEquals(
+                self::SUBSCRIPTION_TYPE_PLUS,
+                $subscription->subscription_type->code,
+                "Subscription #{$subscription->id} wasn't upgraded.",
+            );
+            $this->assertEquals($expectedStart, $subscription->start_time, "Subscription #{$subscription->id} doesn't follow previous subscription.");
+            $this->assertGreaterThan($subscription->start_time, $subscription->end_time);
+            $expectedStart = $subscription->end_time;
+        }
+
+        // no upgraded subscription was created out of zero-length leftovers of the first upgrade
+        $zeroLengthUpgradedCount = $this->subscriptionsRepository->getTable()
+            ->where('user_id', $user->id)
+            ->where('subscription_type.code', [self::SUBSCRIPTION_TYPE_PLUS, self::SUBSCRIPTION_TYPE_BASIC_PLUS])
+            ->where('start_time = end_time')
+            ->count('*');
+        $this->assertEquals(0, $zeroLengthUpgradedCount);
+    }
+
+    private function paidExtendUpgrade(ActiveRow $user, ActiveRow $upgradeableSubscription): ActiveRow
+    {
+        $this->upgradeableSubscriptions->setSpecificSubscriptions($user->id, $upgradeableSubscription);
+        $this->availableUpgraders->setUpgradeableSubscriptions($this->upgradeableSubscriptions);
+
+        $paidExtendUpgrader = null;
+        foreach ($this->availableUpgraders->all($user->id) as $upgrader) {
+            if ($upgrader instanceof PaidExtendUpgrade) {
+                $paidExtendUpgrader = $upgrader;
+                break;
+            }
+        }
+        $this->assertNotNull($paidExtendUpgrader, 'Paid extend upgrade is not available.');
+
+        $paidExtendUpgrader->setGateway($this->paymentGatewaysRepository->findByCode(self::GATEWAY_NON_RECURRENT));
+        $upgradePayment = $paidExtendUpgrader->upgrade();
+
+        return $this->paymentsRepository->updateStatus($upgradePayment, PaymentStatusEnum::Paid->value);
+    }
+
+    private function setNowEverywhere(DateTime $now): void
+    {
+        $this->availableUpgraders->setNow($now);
+        $this->subscriptionsRepository->setNow($now);
+        $this->recurrentPaymentsRepository->setNow($now);
+        $this->inject(ExtendActualExtension::class)->setNow($now);
+        $this->inject(PaymentStatusChangeHandler::class)->setNow($now);
+        $this->inject(UpgraderFactory::class)->setNow($now);
     }
 
     private function getUser($email) : ActiveRow

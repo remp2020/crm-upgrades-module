@@ -58,6 +58,7 @@ class TrialUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
         private readonly SubscriptionsRepository $subscriptionsRepository,
         private readonly SubscriptionMetaRepository $subscriptionMetaRepository,
         private readonly SubscriptionUpgradesRepository $subscriptionUpgradesRepository,
+        private readonly SubsequentUpgradeSubscriptions $subsequentUpgradeSubscriptions,
         private readonly Emitter $emitter,
         private readonly HermesEmitter $hermesEmitter,
         private readonly DataProviderManager $dataProviderManager,

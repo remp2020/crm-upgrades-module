@@ -27,6 +27,7 @@ class ShortUpgrade implements UpgraderInterface, SubsequentUpgradeInterface
         private RecurrentPaymentsRepository $recurrentPaymentsRepository,
         private SubscriptionsRepository $subscriptionsRepository,
         private SubscriptionUpgradesRepository $subscriptionUpgradesRepository,
+        private SubsequentUpgradeSubscriptions $subsequentUpgradeSubscriptions,
         private Emitter $emitter,
         private \Tomaj\Hermes\Emitter $hermesEmitter,
         private DataProviderManager $dataProviderManager,
